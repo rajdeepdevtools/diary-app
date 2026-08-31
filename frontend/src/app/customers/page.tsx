@@ -10,13 +10,14 @@ import { Card, Button, Input, Badge, TableContainer, TableHeader, TableBody, Tab
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [allCustomers, setAllCustomers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showProfileDrawer, setShowProfileDrawer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
-  
+
   const [formData, setFormData] = useState({
     name: '',
     mobile: '',
@@ -26,10 +27,11 @@ export default function CustomersPage() {
     buffaloRate: ''
   });
 
+  // Load all customers ONCE — filtering is done client-side for instant response
   const loadCustomers = async () => {
     try {
-      const res = await getCustomers({ search });
-      setCustomers(res.data);
+      const res = await getCustomers();
+      setAllCustomers(res.data);
     } catch (err) {
       console.error(err);
     }
@@ -37,7 +39,26 @@ export default function CustomersPage() {
 
   useEffect(() => {
     loadCustomers();
-  }, [search]);
+  }, []);
+
+  // Client-side instant filtering
+  const q = search.trim().toLowerCase();
+  const customers = q
+    ? allCustomers.filter(
+        (c) =>
+          c.name?.toLowerCase().includes(q) ||
+          c.customerId?.toLowerCase().includes(q) ||
+          c.mobile?.includes(q)
+      )
+    : allCustomers;
+
+  // Top 6 suggestions for the dropdown panel
+  const suggestions = q ? allCustomers.filter(
+    (c) =>
+      c.name?.toLowerCase().includes(q) ||
+      c.customerId?.toLowerCase().includes(q) ||
+      c.mobile?.includes(q)
+  ).slice(0, 6) : [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +74,13 @@ export default function CustomersPage() {
     } catch (err) {
       alert('Error creating customer profile');
     }
+  };
+
+  const handleSearchSelect = (customer: any) => {
+    setSearch('');
+    setShowSuggestions(false);
+    setSelectedCustomer(customer);
+    setShowProfileDrawer(true);
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -151,15 +179,44 @@ export default function CustomersPage() {
           </div>
         )}
 
-        {/* Filter bar */}
-        <div className="relative print:hidden">
-          <Input 
-            type="text" 
-            placeholder="Search by ID, name or mobile..." 
+        {/* Search Bar — visible on mobile AND desktop, hidden in print */}
+        <div className="relative print:hidden" onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
+          <Input
+            type="text"
+            placeholder="Search by customer ID, name or mobile..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setShowSuggestions(true); }}
+            onFocus={() => setShowSuggestions(true)}
             icon={<Search className="h-4 w-4" />}
           />
+          {/* Live Dropdown Suggestions */}
+          {showSuggestions && suggestions.length > 0 && (
+            <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl overflow-hidden">
+              {suggestions.map((c) => (
+                <button
+                  key={c._id}
+                  onMouseDown={() => handleSearchSelect(c)}
+                  className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left border-b border-zinc-100 dark:border-zinc-800 last:border-0"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+                      {c.name?.charAt(0)?.toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-white">{c.name}</p>
+                      <p className="text-[11px] text-zinc-400 font-mono">{c.customerId} · {c.mobile}</p>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0 ml-3">
+                    <p className={`text-sm font-bold font-mono ${c.outstandingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                      ₹{c.outstandingBalance?.toLocaleString('en-IN')}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">outstanding</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Desktop Customer Table */}
