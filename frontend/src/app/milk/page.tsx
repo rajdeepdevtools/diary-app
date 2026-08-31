@@ -1,0 +1,389 @@
+'use client';
+// cspell:ignore indiv Indiv
+
+import React, { useState, useEffect } from 'react';
+import { Navigation } from '../../components/Navigation';
+import { getCustomers } from '../../services/customer.service';
+import { bulkMilkEntry, createMilkEntry, getMilkEntries } from '../../services/milk.service';
+import { getDashboardTrends } from '../../services/dashboard.service';
+import { Save, PlusCircle, History, Sparkles, Printer, Calendar } from 'lucide-react';
+import useSWR from 'swr';
+import { PrintHeader } from '../../components/PrintHeader';
+import { Card, Button, Input, Badge, TableContainer, TableHeader, TableBody, TableRow, TableHeaderCell, TableCell } from '../../components/ui';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+
+export default function MilkCollectionPage() {
+  const [activeTab, setActiveTab] = useState<'bulk' | 'individual' | 'history'>('bulk');
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
+  const [entries, setEntries] = useState<any>({}); // customerId -> { quantity, milkType, rate }
+  
+  // Individual entry state
+  const [indivData, setIndivData] = useState({
+    customerId: '',
+    quantity: '',
+    milkType: 'Cow',
+    rate: ''
+  });
+
+  // History state
+  const [historyList, setHistoryList] = useState<any[]>([]);
+
+  // Fetch trends for the last 7 days
+  const { data: trendsData, mutate: refreshTrends } = useSWR('milkTrends', () => getDashboardTrends().then(res => res?.data), { refreshInterval: 60000 });
+
+  // Load active customers
+  useEffect(() => {
+    getCustomers({ status: 'Active' })
+      .then((res) => {
+        setCustomers(res.data);
+        const initialEntries: any = {};
+        res.data.forEach((c: any) => {
+          initialEntries[c._id] = {
+            quantity: '',
+            milkType: c.milkType === 'Both' ? 'Cow' : c.milkType,
+            rate: c.milkType === 'Buffalo' ? c.buffaloRate : c.cowRate
+          };
+        });
+        setEntries(initialEntries);
+      })
+      .catch((err) => console.error(err));
+  }, []);
+
+  // Load history list when tab changes
+  useEffect(() => {
+    if (activeTab === 'history') {
+      getMilkEntries()
+        .then((res) => setHistoryList(res.data))
+        .catch((err) => console.error(err));
+    }
+  }, [activeTab]);
+
+  const handleInputChange = (customerId: string, field: string, value: any) => {
+    setEntries((prev: any) => ({
+      ...prev,
+      [customerId]: {
+        ...prev[customerId],
+        [field]: value
+      }
+    }));
+  };
+
+  const handleSaveAll = async () => {
+    try {
+      const payload = Object.keys(entries)
+        .map((id) => ({
+          customerId: id,
+          quantity: Number(entries[id].quantity),
+          milkType: entries[id].milkType,
+          rate: Number(entries[id].rate)
+        }))
+        .filter((entry) => entry.quantity > 0);
+
+      if (payload.length === 0) {
+        alert('Please enter quantity for at least one customer.');
+        return;
+      }
+
+      await bulkMilkEntry({ entries: payload, date, shift });
+      alert('🎉 Bulk Milk Entries Saved Successfully!');
+      refreshTrends();
+      // Clear entries
+      const cleared: any = {};
+      Object.keys(entries).forEach(key => {
+        cleared[key] = { ...entries[key], quantity: '' };
+      });
+      setEntries(cleared);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Error saving milk entries');
+    }
+  };
+
+  const handleIndividualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!indivData.customerId || !indivData.quantity) return;
+    try {
+      await createMilkEntry({
+        customerId: indivData.customerId,
+        quantity: Number(indivData.quantity),
+        milkType: indivData.milkType,
+        rate: Number(indivData.rate),
+        date,
+        shift
+      });
+      alert('🎉 Milk Entry Recorded Successfully!');
+      refreshTrends();
+      setIndivData({
+        customerId: '',
+        quantity: '',
+        milkType: 'Cow',
+        rate: ''
+      });
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Error recording milk entry');
+    }
+  };
+
+  const handleCustomerSelect = (id: string) => {
+    const customer = customers.find(c => c._id === id);
+    if (customer) {
+      setIndivData({
+        ...indivData,
+        customerId: id,
+        milkType: customer.milkType === 'Both' ? 'Cow' : customer.milkType,
+        rate: customer.milkType === 'Buffalo' ? customer.buffaloRate.toString() : customer.cowRate.toString()
+      });
+    }
+  };
+
+  return (
+    <Navigation>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Milk Collection Workspace</h1>
+            <p className="text-zinc-500 text-sm">Record milk intakes, run shift collections, and analyze daily logs</p>
+          </div>
+
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => window.print()} className="gap-2">
+              <Printer className="h-4 w-4" /> Print Statement
+            </Button>
+            <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg border border-zinc-200/50 dark:border-zinc-700/50 text-sm">
+              <input 
+                type="date" 
+                value={date} 
+                onChange={(e) => setDate(e.target.value)}
+                className="bg-transparent border-none text-zinc-950 dark:text-zinc-50 outline-none px-2 font-medium"
+              />
+              <select 
+                value={shift} 
+                onChange={(e) => setShift(e.target.value as any)}
+                className="bg-transparent border-none text-zinc-950 dark:text-zinc-50 outline-none px-2 font-bold cursor-pointer"
+              >
+                <option value="Morning">☀️ Morning</option>
+                <option value="Evening">🌙 Evening</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <PrintHeader />
+
+        {/* 7-Day Collection Trend Chart (Print Hidden) */}
+        {trendsData && trendsData.length > 0 && (
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm print:hidden">
+            <h3 className="text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-4">7-Day Milk Collection Trend</h3>
+            <div className="h-[180px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="milkFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e4e4e7" />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#71717a' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#71717a' }} />
+                  <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                  <Area type="monotone" dataKey={(d) => d.cowMilk + d.buffaloMilk} name="Total Milk" stroke="#3b82f6" strokeWidth={2.5} fill="url(#milkFill)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {/* Workspace Tab bar */}
+        <div className="flex border-b border-zinc-200 dark:border-zinc-800 print:hidden">
+          <button 
+            onClick={() => setActiveTab('bulk')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all ${activeTab === 'bulk' ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-500 hover:text-zinc-800'}`}
+          >
+            <Sparkles className="h-4 w-4" /> Bulk Entry Sheet
+          </button>
+          <button 
+            onClick={() => setActiveTab('individual')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all ${activeTab === 'individual' ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-500 hover:text-zinc-800'}`}
+          >
+            <PlusCircle className="h-4 w-4" /> Single Entry
+          </button>
+          <button 
+            onClick={() => setActiveTab('history')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all ${activeTab === 'history' ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-500 hover:text-zinc-800'}`}
+          >
+            <History className="h-4 w-4" /> Milk Logs History
+          </button>
+        </div>
+
+        {/* Tab content 1: Bulk Entry */}
+        {activeTab === 'bulk' && (
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm">
+              <TableContainer>
+                <TableHeader>
+                  <TableRow>
+                    <TableHeaderCell>Customer ID</TableHeaderCell>
+                    <TableHeaderCell>Name</TableHeaderCell>
+                    <TableHeaderCell>Milk Type</TableHeaderCell>
+                    <TableHeaderCell>Qty (Litres)</TableHeaderCell>
+                    <TableHeaderCell>Rate (₹)</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Total (₹)</TableHeaderCell>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {customers.map((c) => {
+                    const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
+                    const amount = Number((Number(entry.quantity || 0) * Number(entry.rate || 0)).toFixed(2));
+
+                    return (
+                      <TableRow key={c._id}>
+                        <TableCell className="font-mono text-xs font-semibold">{c.customerId}</TableCell>
+                        <TableCell className="font-semibold text-zinc-900 dark:text-zinc-150">{c.name}</TableCell>
+                        <TableCell>
+                          <select
+                            value={entry.milkType}
+                            onChange={(e) => handleInputChange(c._id, 'milkType', e.target.value)}
+                            className="border border-zinc-200 dark:border-zinc-800 rounded-lg p-1 text-sm bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          >
+                            <option value="Cow">Cow</option>
+                            <option value="Buffalo">Buffalo</option>
+                          </select>
+                        </TableCell>
+                        <TableCell>
+                          <input 
+                            type="number" 
+                            placeholder="0.0" 
+                            value={entry.quantity}
+                            onChange={(e) => handleInputChange(c._id, 'quantity', e.target.value)}
+                            className="w-24 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <input 
+                            type="number" 
+                            value={entry.rate}
+                            onChange={(e) => handleInputChange(c._id, 'rate', e.target.value)}
+                            className="w-20 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                          />
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-zinc-900 dark:text-zinc-100 font-mono">
+                          ₹{amount.toLocaleString('en-IN')}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </TableContainer>
+              <div className="p-4 bg-zinc-50 dark:bg-zinc-800/40 border-t border-zinc-200 dark:border-zinc-800 flex justify-end print:hidden">
+                <Button onClick={handleSaveAll} className="gap-2">
+                  <Save className="h-4 w-4" /> Save All Entries
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab content 2: Individual Entry */}
+        {activeTab === 'individual' && (
+          <div className="max-w-xl mx-auto">
+            <Card className="p-6">
+              <h2 className="text-lg font-bold font-heading mb-4">Record Single Milk Intake</h2>
+              <form onSubmit={handleIndividualSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Select Customer</label>
+                  <select 
+                    required 
+                    value={indivData.customerId}
+                    onChange={(e) => handleCustomerSelect(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 p-2.5 text-sm bg-white dark:bg-zinc-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all outline-none text-zinc-900 dark:text-white"
+                  >
+                    <option value="">-- Choose Customer --</option>
+                    {customers.map((c) => (
+                      <option key={c._id} value={c._id}>{c.name} ({c.customerId})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <Input 
+                  label="Quantity (Litres)"
+                  type="number"
+                  required
+                  placeholder="e.g. 5.5"
+                  value={indivData.quantity}
+                  onChange={(e) => setIndivData({...indivData, quantity: e.target.value})}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Milk Type</label>
+                    <select 
+                      value={indivData.milkType}
+                      onChange={(e) => setIndivData({...indivData, milkType: e.target.value})}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 p-2.5 text-sm bg-white dark:bg-zinc-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all outline-none text-zinc-900 dark:text-white"
+                    >
+                      <option value="Cow">Cow</option>
+                      <option value="Buffalo">Buffalo</option>
+                    </select>
+                  </div>
+
+                  <Input 
+                    label="Rate per Litre (₹)"
+                    type="number"
+                    required
+                    placeholder="e.g. 52.0"
+                    value={indivData.rate}
+                    onChange={(e) => setIndivData({...indivData, rate: e.target.value})}
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <Button type="submit" className="w-full py-2.5">
+                    Record Entry
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {/* Tab content 3: History */}
+        {activeTab === 'history' && (
+          <div className="space-y-4">
+            <TableContainer>
+              <TableHeader>
+                <TableRow>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Shift</TableHeaderCell>
+                  <TableHeaderCell>Customer</TableHeaderCell>
+                  <TableHeaderCell>Milk Type</TableHeaderCell>
+                  <TableHeaderCell>Quantity (L)</TableHeaderCell>
+                  <TableHeaderCell>Rate</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Total Amount</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {historyList.map((h) => (
+                  <TableRow key={h._id}>
+                    <TableCell className="text-xs">{new Date(h.date).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      <Badge variant={h.shift === 'Morning' ? 'warning' : 'info'}>{h.shift}</Badge>
+                    </TableCell>
+                    <TableCell className="font-semibold">{h.customerId?.name || 'Deleted Customer'}</TableCell>
+                    <TableCell>{h.milkType}</TableCell>
+                    <TableCell className="font-mono">{h.quantity} L</TableCell>
+                    <TableCell className="font-mono">₹{h.rate}/L</TableCell>
+                    <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
+                      ₹{h.amount.toLocaleString('en-IN')}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </TableContainer>
+          </div>
+        )}
+      </div>
+    </Navigation>
+  );
+}
