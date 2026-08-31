@@ -25,13 +25,55 @@ export default function PaymentsPage() {
 
   const loadData = async () => {
     try {
-      const customersRes = await getCustomers();
-      const paymentsRes = await getPayments();
-      setCustomers(customersRes.data);
-      setPayments(paymentsRes.data);
+      const customersRes = await getCustomers({ limit: 1000 });
+      if (customersRes && customersRes.data) {
+        setCustomers(customersRes.data);
+      }
     } catch (err) {
-      console.error(err);
+      console.error('Error fetching customers:', err);
     }
+
+    try {
+      const paymentsRes = await getPayments();
+      if (paymentsRes && paymentsRes.data) {
+        setPayments(paymentsRes.data);
+      }
+    } catch (err) {
+      console.error('Error fetching payments:', err);
+    }
+  };
+
+  const handleWhatsAppShare = (p: any) => {
+    const phone = p.customerId?.mobile || '';
+    const cleanPhone = phone.length === 10 ? `91${phone}` : phone;
+    
+    const customerName = p.customerId?.name || 'Customer';
+    const amount = p.amount;
+    const method = p.paymentMethod;
+    const ref = p.transactionRef || 'N/A';
+    const payId = p.paymentId;
+    const date = new Date(p.date).toLocaleDateString('en-GB');
+    
+    const text = `Hello *${customerName}*,\n\nWe have received your payment of *₹${amount.toLocaleString('en-IN')}* on *${date}*.\n\n*Receipt Details*:\n- Receipt No: ${payId}\n- Payment Method: ${method}\n- Ref/Txn ID: ${ref}\n\nThank you for your payment.\n_Anupriya Sabar Dairy_`;
+    
+    const encodedText = encodeURIComponent(text);
+    const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedText}`;
+    window.open(whatsappUrl, '_blank');
+  };
+
+  const handleSmsShare = (p: any) => {
+    const phone = p.customerId?.mobile || '';
+    const customerName = p.customerId?.name || 'Customer';
+    const amount = p.amount;
+    const payId = p.paymentId;
+    const date = new Date(p.date).toLocaleDateString('en-GB');
+    
+    const text = `Hello ${customerName}, we received your payment of ₹${amount} on ${date}. Receipt No: ${payId}. Thank you, Anupriya Sabar Dairy.`;
+    
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const separator = isIos ? '&' : '?';
+    const smsUrl = `sms:${phone}${separator}body=${encodeURIComponent(text)}`;
+    window.open(smsUrl, '_blank');
   };
 
   useEffect(() => {
@@ -129,6 +171,7 @@ export default function PaymentsPage() {
               <TableHeaderCell>Method</TableHeaderCell>
               <TableHeaderCell>Transaction Ref</TableHeaderCell>
               <TableHeaderCell className="text-right">Amount (₹)</TableHeaderCell>
+              <TableHeaderCell className="text-center print:hidden">Actions</TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -149,6 +192,28 @@ export default function PaymentsPage() {
                 <TableCell className="text-zinc-500 font-mono text-xs">{p.transactionRef || '-'}</TableCell>
                 <TableCell className="text-right font-bold text-emerald-600 font-mono">
                   -₹{p.amount.toLocaleString('en-IN')}
+                </TableCell>
+                <TableCell className="text-center print:hidden">
+                  <div className="flex justify-center gap-1.5">
+                    <button
+                      onClick={() => handleWhatsAppShare(p)}
+                      title="Share WhatsApp"
+                      className="p-1 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-emerald-600 rounded transition-all"
+                    >
+                      <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24">
+                        <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.42 9.864-9.858.002-2.635-1.022-5.11-2.884-6.974C16.592 1.909 14.119.884 11.487.884 6.05 1.884 1.625 6.305 1.62 11.742c-.001 1.754.463 3.467 1.341 4.966L1.875 21.8l5.244-1.378-.472-.268z" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => handleSmsShare(p)}
+                      title="Send Message"
+                      className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded transition-all"
+                    >
+                      <svg className="w-4.5 h-4.5 fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+                      </svg>
+                    </button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

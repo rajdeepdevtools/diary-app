@@ -1,41 +1,60 @@
 // cspell:ignore Anupriya
-import './globals.css'
-import { Inter, Poppins, Roboto_Mono } from 'next/font/google'
+import './globals.css';
+import { Plus_Jakarta_Sans, Roboto_Mono } from 'next/font/google';
 
-const inter = Inter({ 
+const plusJakartaSans = Plus_Jakarta_Sans({ 
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-plus-jakarta-sans',
   display: 'swap',
-})
-
-const poppins = Poppins({
-  weight: ['400', '500', '600', '700', '800'],
-  subsets: ['latin'],
-  variable: '--font-poppins',
-  display: 'swap',
-})
+});
 
 const robotoMono = Roboto_Mono({
   subsets: ['latin'],
   variable: '--font-roboto-mono',
   display: 'swap',
-})
+});
 
 export const metadata = {
   title: 'Anupriya Dairy ERP',
-  description: 'Dairy Management & CRM Software',
-}
+  description: 'Premium Dairy Management & CRM Software',
+  manifest: '/manifest.json',
+  viewport: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
+  themeColor: '#2563eb',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Anupriya Dairy'
+  }
+};
 
 export default function RootLayout({
   children,
 }: {
-  children: React.ReactNode
+  children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${poppins.variable} ${robotoMono.variable}`}>
-      <body className="antialiased font-sans text-zinc-900 dark:text-zinc-50 bg-zinc-50 dark:bg-zinc-950">
+    <html lang="en" className={`${plusJakartaSans.variable} ${robotoMono.variable}`}>
+      <body className="antialiased font-sans text-zinc-900 dark:text-zinc-550 bg-zinc-50 dark:bg-zinc-950">
         {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js').then(
+                    function(registration) {
+                      console.log('PWA Service Worker registered successfully: ', registration.scope);
+                    },
+                    function(err) {
+                      console.log('PWA Service Worker registration failed: ', err);
+                    }
+                  );
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
-  )
+  );
 }

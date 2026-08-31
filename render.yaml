@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: anupriya-dairy-backend
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MONGODB_URI
+        value: "" # Enter MONGODB_URI on Render dashboard
+      - key: JWT_SECRET
+        value: "" # Enter JWT_SECRET on Render dashboard

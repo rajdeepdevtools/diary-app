@@ -1,6 +1,6 @@
-// cspell:ignore Anurudh
+// cspell:ignore Anurudh wiggle glassmorphism
 import React from 'react';
-import { motion } from 'framer-motion';
+import { Sliders } from 'lucide-react';
 
 interface DashboardHeaderProps {
   dateRange: string;
@@ -11,43 +11,53 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ dateRange, set
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good Morning';
-    if (hour < 18) return 'Good Afternoon';
+    if (hour < 17) return 'Good Afternoon';
     return 'Good Evening';
   };
 
-  const todayStr = new Date().toLocaleDateString('en-GB', { 
-    weekday: 'long', 
-    day: 'numeric', 
-    month: 'long', 
-    year: 'numeric' 
-  });
-
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white mb-1">
-          {getGreeting()}, Anurudh 👋
-        </h1>
-        <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium">
-          Here's your dairy business overview for today. <span className="text-zinc-400 hidden sm:inline">&bull;</span> <span className="block sm:inline mt-1 sm:mt-0">{todayStr}</span>
-        </p>
-      </div>
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 p-6 sm:p-7 text-white shadow-md border border-blue-500/10 mb-6">
+      {/* Ambient background glows */}
+      <div className="absolute -right-12 -top-12 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-400/20 rounded-full blur-2xl pointer-events-none"></div>
       
-      <div className="flex gap-2">
-        <select
-          value={dateRange}
-          onChange={(e) => setDateRange(e.target.value)}
-          className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2 text-sm shadow-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition cursor-pointer text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
-        >
-          <option value="Today">Today</option>
-          <option value="Yesterday">Yesterday</option>
-          <option value="7days">Last 7 Days</option>
-          <option value="ThisWeek">This Week</option>
-          <option value="LastWeek">Last Week</option>
-          <option value="Month">This Month</option>
-          <option value="LastMonth">Last Month</option>
-          <option value="ThisYear">This Year</option>
-        </select>
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-blue-100 backdrop-blur-md mb-2.5 border border-white/5">
+            Anupriya Sabar Dairy Control Panel
+          </span>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight leading-none font-heading flex items-center gap-2">
+            {getGreeting()}, Anurudh! <span className="animate-bounce">👋</span>
+          </h1>
+          <p className="text-blue-100/80 text-xs font-medium mt-2">
+            Here's what's happening with your dairy business today.
+          </p>
+        </div>
+        
+        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          <select
+            value={dateRange}
+            onChange={(e) => setDateRange(e.target.value)}
+            className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-white/20 outline-none transition cursor-pointer text-white backdrop-blur-md hover:bg-white/15"
+          >
+            <option value="Today" className="text-zinc-800">Today</option>
+            <option value="Yesterday" className="text-zinc-800">Yesterday</option>
+            <option value="7days" className="text-zinc-800">Last 7 Days</option>
+            <option value="ThisWeek" className="text-zinc-800">This Week</option>
+            <option value="LastWeek" className="text-zinc-800">Last Week</option>
+            <option value="Month" className="text-zinc-800">This Month</option>
+            <option value="LastMonth" className="text-zinc-800">Last Month</option>
+            <option value="ThisYear" className="text-zinc-800">This Year</option>
+          </select>
+
+          <button 
+            type="button"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-zinc-50 text-blue-600 text-xs font-bold transition-all shadow-sm active:scale-95 border border-transparent"
+          >
+            <Sliders className="w-3.5 h-3.5 text-blue-600" />
+            <span>Customize Dashboard</span>
+          </button>
+        </div>
       </div>
     </div>
   );

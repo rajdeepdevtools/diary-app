@@ -13,8 +13,8 @@ module.exports = {
         "gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'sans-serif'],
-        heading: ['var(--font-poppins)', 'sans-serif'],
+        sans: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
+        heading: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
         mono: ['var(--font-roboto-mono)', 'monospace'],
       },
     },

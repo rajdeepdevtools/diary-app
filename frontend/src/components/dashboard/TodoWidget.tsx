@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, Circle, Plus, Trash2, ListTodo } from 'lucide-react';
+import Link from 'next/link';
+import { Square, CheckSquare, Plus, Trash2 } from 'lucide-react';
+import { Card } from '../ui';
 
 interface Todo {
   id: string;
@@ -10,6 +12,7 @@ interface Todo {
 export const TodoWidget: React.FC = () => {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [inputValue, setInputValue] = useState('');
+  const [showInput, setShowInput] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -20,6 +23,16 @@ export const TodoWidget: React.FC = () => {
       } catch (e) {
         console.error('Failed to load todos');
       }
+    } else {
+      const defaultTodos: Todo[] = [
+        { id: '1', text: 'Collect payment from Rahul Kumar', completed: false },
+        { id: '2', text: 'Add milk entry for CUST-0025', completed: false },
+        { id: '3', text: 'Create invoice for August', completed: false },
+        { id: '4', text: 'Pay electricity bill', completed: false },
+        { id: '5', text: 'Transport expense receipt', completed: false },
+      ];
+      setTodos(defaultTodos);
+      localStorage.setItem('dairy_todos', JSON.stringify(defaultTodos));
     }
     setIsLoaded(true);
   }, []);
@@ -40,8 +53,9 @@ export const TodoWidget: React.FC = () => {
       completed: false
     };
     
-    setTodos([newTodo, ...todos]);
+    setTodos([...todos, newTodo]);
     setInputValue('');
+    setShowInput(false);
   };
 
   const toggleTodo = (id: string) => {
@@ -54,83 +68,81 @@ export const TodoWidget: React.FC = () => {
 
   if (!isLoaded) return null;
 
-  const completedCount = todos.filter(t => t.completed).length;
-  const progress = todos.length === 0 ? 0 : (completedCount / todos.length) * 100;
-
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <ListTodo className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-lg font-bold text-zinc-900 dark:text-white">To-Do List</h3>
-        </div>
-        <span className="text-xs font-semibold text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-md">
-          {completedCount} / {todos.length} Done
-        </span>
+    <Card className="p-5 h-full flex flex-col justify-between">
+      <div className="flex items-center justify-between mb-4 flex-shrink-0">
+        <h3 className="text-sm font-bold text-zinc-900 dark:text-white font-heading">Today's Todo</h3>
+        <Link href="/settings" className="text-xs font-semibold text-blue-600 hover:text-blue-750">View All</Link>
       </div>
 
-      <div className="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 mb-6 overflow-hidden">
-        <div 
-          className="bg-blue-600 h-1.5 rounded-full transition-all duration-500" 
-          style={{ width: `${progress}%` }}
-        ></div>
-      </div>
-      
-      <form onSubmit={handleAdd} className="relative mb-4">
-        <input 
-          type="text" 
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          placeholder="Add a new task..." 
-          className="w-full bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-900 rounded-lg pl-4 pr-10 py-2.5 text-sm transition-all outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400"
-        />
-        <button 
-          type="submit" 
-          disabled={!inputValue.trim()}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md disabled:opacity-50 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-      </form>
-
-      <div className="flex-1 overflow-y-auto max-h-[300px] -mx-2 px-2 scrollbar-hide">
-        {todos.length > 0 ? (
-          <ul className="space-y-1">
-            {todos.map((todo) => (
-              <li 
-                key={todo.id} 
-                className="group flex items-start gap-3 p-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 rounded-lg transition-colors"
-              >
+      <div className="flex-grow flex flex-col justify-center">
+        <div className="overflow-y-auto max-h-[220px] scrollbar-hide py-1 space-y-2.5">
+          {todos.map((todo) => (
+            <div 
+              key={todo.id} 
+              className="group flex items-start justify-between gap-3 p-1 hover:bg-zinc-50/50 dark:hover:bg-zinc-800/20 rounded-md transition-colors"
+            >
+              <div className="flex items-start gap-2.5 cursor-pointer" onClick={() => toggleTodo(todo.id)}>
                 <button 
-                  onClick={() => toggleTodo(todo.id)}
+                  type="button"
                   className="mt-0.5 flex-shrink-0 text-zinc-400 hover:text-blue-600 transition-colors"
                 >
                   {todo.completed ? (
-                    <CheckCircle2 className="w-5 h-5 text-blue-600" />
+                    <CheckSquare className="w-4.5 h-4.5 text-blue-600 fill-blue-500/10" />
                   ) : (
-                    <Circle className="w-5 h-5" />
+                    <Square className="w-4.5 h-4.5 text-zinc-300 dark:text-zinc-700" />
                   )}
                 </button>
-                <span className={`flex-1 text-sm leading-tight pt-0.5 transition-all ${todo.completed ? 'text-zinc-400 line-through' : 'text-zinc-700 dark:text-zinc-200'}`}>
+                <span className={`text-xs font-medium leading-tight pt-0.5 transition-all ${
+                  todo.completed 
+                    ? 'text-zinc-400 line-through' 
+                    : 'text-zinc-700 dark:text-zinc-200'
+                }`}>
                   {todo.text}
                 </span>
-                <button 
-                  onClick={() => deleteTodo(todo.id)}
-                  className="opacity-0 group-hover:opacity-100 flex-shrink-0 p-1 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-all"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-40 text-center px-4">
-            <ListTodo className="w-10 h-10 text-zinc-200 dark:text-zinc-700 mb-3" />
-            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">You're all caught up!</p>
-            <p className="text-xs text-zinc-400 mt-1">Add a task above to get started.</p>
-          </div>
+              </div>
+              <button 
+                onClick={() => deleteTodo(todo.id)}
+                className="opacity-0 group-hover:opacity-100 flex-shrink-0 p-1 text-zinc-400 hover:text-red-655 hover:bg-red-55 dark:hover:bg-red-900/20 rounded transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+
+          {showInput && (
+            <form onSubmit={handleAdd} className="relative mt-2 border border-zinc-150 dark:border-zinc-800 rounded-lg p-1.5 bg-zinc-50/50 dark:bg-zinc-950/20 flex gap-2">
+              <input 
+                type="text" 
+                autoFocus
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                placeholder="Enter new task..." 
+                className="flex-1 bg-transparent border-none text-xs outline-none text-zinc-850 dark:text-white placeholder:text-zinc-405 font-medium"
+              />
+              <button 
+                type="submit" 
+                disabled={!inputValue.trim()}
+                className="p-1 bg-blue-600 hover:bg-blue-700 text-white rounded disabled:opacity-50 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800/60 text-center flex-shrink-0">
+        {!showInput && (
+          <button
+            onClick={() => setShowInput(true)}
+            className="inline-flex items-center justify-center gap-1.5 text-blue-650 hover:text-blue-755 text-xs font-semibold hover:underline"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add New Todo</span>
+          </button>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
