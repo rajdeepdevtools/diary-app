@@ -19,6 +19,11 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Liveness health-check endpoint
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'healthy', timestamp: new Date() });
+});
+
 // API routes definition mapping
 app.use('/api/auth', authRoutes);
 app.use('/api/customers', customerRoutes);
