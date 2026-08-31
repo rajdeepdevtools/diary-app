@@ -3,9 +3,8 @@ services:
     name: anupriya-dairy-backend
     env: node
     plan: free
-    rootDir: backend
-    buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start
+    buildCommand: cd backend && npm install && npm run build
+    startCommand: cd backend && npm start
     envVars:
       - key: NODE_ENV
         value: production
@@ -16,4 +15,4 @@ services:
       - key: JWT_SECRET
         value: "" # Enter JWT_SECRET on Render dashboard
       - key: SELF_URL
-        value: "" # Enter your deployed Render URL + '/health' to keep the server awake
+        value: "" # Enter your Render service URL + '/health' after first deploy
