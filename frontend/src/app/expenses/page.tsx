@@ -108,36 +108,72 @@ export default function ExpensesPage() {
         )}
 
         {/* Expense List Table */}
-        <TableContainer>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Expense ID</TableHeaderCell>
-              <TableHeaderCell>Date</TableHeaderCell>
-              <TableHeaderCell>Category</TableHeaderCell>
-              <TableHeaderCell>Method</TableHeaderCell>
-              <TableHeaderCell>Description</TableHeaderCell>
-              <TableHeaderCell className="text-right">Amount (₹)</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {expenses.map((e) => (
-              <TableRow key={e._id}>
-                <TableCell className="font-mono text-xs font-semibold">{e.expenseId}</TableCell>
-                <TableCell>{new Date(e.date).toLocaleDateString()}</TableCell>
-                <TableCell>
+        <div className="hidden md:block">
+          <TableContainer>
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>Expense ID</TableHeaderCell>
+                <TableHeaderCell>Date</TableHeaderCell>
+                <TableHeaderCell>Category</TableHeaderCell>
+                <TableHeaderCell>Method</TableHeaderCell>
+                <TableHeaderCell>Description</TableHeaderCell>
+                <TableHeaderCell className="text-right">Amount (₹)</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {expenses.map((e) => (
+                <TableRow key={e._id}>
+                  <TableCell className="font-mono text-xs font-semibold">{e.expenseId}</TableCell>
+                  <TableCell>{new Date(e.date).toLocaleDateString()}</TableCell>
+                  <TableCell>
+                    <Badge variant={e.category === 'Feed' ? 'warning' : 'danger'}>
+                      {e.category}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{e.paymentMethod}</TableCell>
+                  <TableCell className="text-zinc-555 max-w-xs truncate">{e.description}</TableCell>
+                  <TableCell className="text-right font-bold text-red-600 font-mono">
+                    ₹{e.amount.toLocaleString('en-IN')}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableContainer>
+        </div>
+
+        {/* Mobile List Layout */}
+        <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
+          {expenses.map((e) => (
+            <Card key={e._id} className="p-4 space-y-3.5 select-none hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="text-sm font-bold text-zinc-900 dark:text-white leading-tight font-heading">
+                    {e.description || 'No Description'}
+                  </h4>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className="text-[10px] text-zinc-400 font-mono">{e.expenseId}</span>
+                    <span className="text-[10px] text-zinc-400">{new Date(e.date).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <span className="text-base font-bold text-red-600 font-mono">
+                  ₹{e.amount.toLocaleString('en-IN')}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center text-xs pt-2.5 border-t border-zinc-100 dark:border-zinc-800/60">
+                <div className="flex gap-2 items-center">
+                  <span className="text-zinc-450 dark:text-zinc-500">Category:</span>
                   <Badge variant={e.category === 'Feed' ? 'warning' : 'danger'}>
                     {e.category}
                   </Badge>
-                </TableCell>
-                <TableCell>{e.paymentMethod}</TableCell>
-                <TableCell className="text-zinc-550 max-w-xs truncate">{e.description}</TableCell>
-                <TableCell className="text-right font-bold text-red-600 font-mono">
-                  ₹{e.amount.toLocaleString('en-IN')}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </TableContainer>
+                </div>
+                <span className="text-zinc-550 dark:text-zinc-400 text-xs">
+                  Method: <strong>{e.paymentMethod}</strong>
+                </span>
+              </div>
+            </Card>
+          ))}
+        </div>
 
         {/* Add Modal */}
         {showModal && (
@@ -175,7 +211,7 @@ export default function ExpensesPage() {
                   onChange={(e) => setFormData({...formData, amount: e.target.value})}
                 />
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input 
                     label="Date"
                     type="date" 

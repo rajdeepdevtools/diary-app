@@ -165,7 +165,7 @@ export default function InvoicesPage() {
         {!selectedInvoice && <PrintHeader />}
 
         {/* Invoice List Table */}
-        <div className="print:hidden">
+        <div className="hidden md:block print:hidden">
           <TableContainer>
             <TableHeader>
               <TableRow>
@@ -198,6 +198,42 @@ export default function InvoicesPage() {
           </TableContainer>
         </div>
 
+        {/* Mobile List Layout */}
+        <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
+          {invoices.map((inv) => (
+            <Card key={inv._id} className="p-4 space-y-3.5 select-none hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="text-sm font-bold text-zinc-900 dark:text-white leading-tight font-heading">
+                    {inv.customerId?.name || 'N/A'}
+                  </h4>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[10px] text-zinc-400 font-mono">{inv.invoiceNumber}</span>
+                  </div>
+                </div>
+                <span className="text-base font-bold text-zinc-900 dark:text-white font-mono">
+                  ₹{inv.totalAmount.toLocaleString('en-IN')}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center text-xs py-2 border-t border-b border-zinc-100 dark:border-zinc-800/60 my-2">
+                <span className="text-zinc-500 font-mono">
+                  {new Date(inv.billingPeriodStart).toLocaleDateString()} - {new Date(inv.billingPeriodEnd).toLocaleDateString()}
+                </span>
+                <span className="font-semibold font-mono text-zinc-750 dark:text-zinc-250">
+                  {inv.totalQuantity} L
+                </span>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <Button variant="ghost" size="sm" onClick={() => viewInvoiceDetail(inv._id)} className="gap-1 font-semibold text-xs py-2 px-3">
+                  <Eye className="h-4 w-4" /> View Details
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+
         {/* Generate Invoice Modal */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm p-4">
@@ -223,7 +259,7 @@ export default function InvoicesPage() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input 
                     label="Period Start"
                     type="date" 

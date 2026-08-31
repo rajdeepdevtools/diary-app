@@ -220,7 +220,8 @@ export default function MilkCollectionPage() {
         {/* Tab content 1: Bulk Entry */}
         {activeTab === 'bulk' && (
           <div className="space-y-4">
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm">
+            {/* Desktop Spreadsheet */}
+            <div className="hidden md:block bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm">
               <TableContainer>
                 <TableHeader>
                   <TableRow>
@@ -282,6 +283,66 @@ export default function MilkCollectionPage() {
                 </Button>
               </div>
             </div>
+
+            {/* Mobile Sheet Layout */}
+            <div className="md:hidden space-y-3.5 print:hidden">
+              {customers.map((c) => {
+                const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
+                const amount = Number((Number(entry.quantity || 0) * Number(entry.rate || 0)).toFixed(2));
+
+                return (
+                  <Card key={c._id} className="p-4 space-y-3.5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all select-none">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h4 className="text-sm font-bold text-zinc-905 dark:text-white leading-none">{c.name}</h4>
+                        <p className="text-[10px] text-zinc-400 font-mono mt-1">{c.customerId}</p>
+                      </div>
+                      <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 font-mono">
+                        ₹{amount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5 items-end">
+                      <div>
+                        <label className="block text-[9px] font-bold text-zinc-450 dark:text-zinc-500 uppercase tracking-wider mb-1">Type</label>
+                        <select
+                          value={entry.milkType}
+                          onChange={(e) => handleInputChange(c._id, 'milkType', e.target.value)}
+                          className="w-full border border-zinc-250 dark:border-zinc-800 rounded-lg p-1.5 text-xs bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-250 focus:outline-none"
+                        >
+                          <option value="Cow">Cow</option>
+                          <option value="Buffalo">Buffalo</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-zinc-450 dark:text-zinc-500 uppercase tracking-wider mb-1">Qty (L)</label>
+                        <input 
+                          type="number" 
+                          placeholder="0.0" 
+                          value={entry.quantity}
+                          onChange={(e) => handleInputChange(c._id, 'quantity', e.target.value)}
+                          className="w-full border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-zinc-950 focus:outline-none text-zinc-800 dark:text-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-zinc-450 dark:text-zinc-500 uppercase tracking-wider mb-1">Rate (₹)</label>
+                        <input 
+                          type="number" 
+                          value={entry.rate}
+                          onChange={(e) => handleInputChange(c._id, 'rate', e.target.value)}
+                          className="w-full border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-zinc-950 focus:outline-none text-zinc-800 dark:text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+              <div className="pt-2">
+                <Button onClick={handleSaveAll} className="w-full py-3 gap-2">
+                  <Save className="h-4 w-4" /> Save All Entries
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -292,7 +353,7 @@ export default function MilkCollectionPage() {
               <h2 className="text-lg font-bold font-heading mb-4">Record Single Milk Intake</h2>
               <form onSubmit={handleIndividualSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Select Customer</label>
+                  <label className="block text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-1.5 text-left">Select Customer</label>
                   <select 
                     required 
                     value={indivData.customerId}
@@ -315,9 +376,9 @@ export default function MilkCollectionPage() {
                   onChange={(e) => setIndivData({...indivData, quantity: e.target.value})}
                 />
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Milk Type</label>
+                    <label className="block text-xs font-bold text-zinc-555 dark:text-zinc-400 uppercase tracking-wider mb-1.5 text-left">Milk Type</label>
                     <select 
                       value={indivData.milkType}
                       onChange={(e) => setIndivData({...indivData, milkType: e.target.value})}
@@ -351,36 +412,65 @@ export default function MilkCollectionPage() {
         {/* Tab content 3: History */}
         {activeTab === 'history' && (
           <div className="space-y-4">
-            <TableContainer>
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Date</TableHeaderCell>
-                  <TableHeaderCell>Shift</TableHeaderCell>
-                  <TableHeaderCell>Customer</TableHeaderCell>
-                  <TableHeaderCell>Milk Type</TableHeaderCell>
-                  <TableHeaderCell>Quantity (L)</TableHeaderCell>
-                  <TableHeaderCell>Rate</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Total Amount</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {historyList.map((h) => (
-                  <TableRow key={h._id}>
-                    <TableCell className="text-xs">{new Date(h.date).toLocaleDateString()}</TableCell>
-                    <TableCell>
-                      <Badge variant={h.shift === 'Morning' ? 'warning' : 'info'}>{h.shift}</Badge>
-                    </TableCell>
-                    <TableCell className="font-semibold">{h.customerId?.name || 'Deleted Customer'}</TableCell>
-                    <TableCell>{h.milkType}</TableCell>
-                    <TableCell className="font-mono">{h.quantity} L</TableCell>
-                    <TableCell className="font-mono">₹{h.rate}/L</TableCell>
-                    <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
-                      ₹{h.amount.toLocaleString('en-IN')}
-                    </TableCell>
+            {/* Desktop Table */}
+            <div className="hidden md:block bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm">
+              <TableContainer>
+                <TableHeader>
+                  <TableRow>
+                    <TableHeaderCell>Date</TableHeaderCell>
+                    <TableHeaderCell>Shift</TableHeaderCell>
+                    <TableHeaderCell>Customer</TableHeaderCell>
+                    <TableHeaderCell>Milk Type</TableHeaderCell>
+                    <TableHeaderCell>Quantity (L)</TableHeaderCell>
+                    <TableHeaderCell>Rate</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Total Amount</TableHeaderCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </TableContainer>
+                </TableHeader>
+                <TableBody>
+                  {historyList.map((h) => (
+                    <TableRow key={h._id}>
+                      <TableCell className="text-xs">{new Date(h.date).toLocaleDateString()}</TableCell>
+                      <TableCell>
+                        <Badge variant={h.shift === 'Morning' ? 'warning' : 'info'}>{h.shift}</Badge>
+                      </TableCell>
+                      <TableCell className="font-semibold text-zinc-850 dark:text-zinc-150">{h.customerId?.name || 'Deleted Customer'}</TableCell>
+                      <TableCell>{h.milkType}</TableCell>
+                      <TableCell className="font-mono">{h.quantity} L</TableCell>
+                      <TableCell className="font-mono">₹{h.rate}/L</TableCell>
+                      <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
+                        ₹{h.amount.toLocaleString('en-IN')}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </TableContainer>
+            </div>
+
+            {/* Mobile List Layout */}
+            <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
+              {historyList.map((h) => (
+                <Card key={h._id} className="p-4 space-y-2.5 select-none hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h4 className="text-sm font-bold text-zinc-900 dark:text-white leading-tight font-heading">{h.customerId?.name || 'Deleted Customer'}</h4>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[10px] font-semibold text-zinc-400">{new Date(h.date).toLocaleDateString()}</span>
+                        <Badge variant={h.shift === 'Morning' ? 'warning' : 'info'}>{h.shift}</Badge>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-zinc-850 dark:text-zinc-150 font-mono">
+                      ₹{h.amount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-[11px] text-zinc-550 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800/60">
+                    <span>Type: <strong className="text-zinc-750 dark:text-zinc-200">{h.milkType}</strong></span>
+                    <span>Qty: <strong className="text-zinc-750 dark:text-zinc-200 font-mono">{h.quantity} L</strong></span>
+                    <span>Rate: <strong className="text-zinc-750 dark:text-zinc-200 font-mono">₹{h.rate}/L</strong></span>
+                  </div>
+                </Card>
+              ))}
+            </div>
           </div>
         )}
       </div>

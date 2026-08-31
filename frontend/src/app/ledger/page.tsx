@@ -121,38 +121,77 @@ function LedgerContent() {
           </div>
 
           {/* Ledger Table */}
-          <TableContainer>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Date</TableHeaderCell>
-                <TableHeaderCell>Type</TableHeaderCell>
-                <TableHeaderCell>Details</TableHeaderCell>
-                <TableHeaderCell className="text-right">Debit (Sales)</TableHeaderCell>
-                <TableHeaderCell className="text-right">Credit (Received)</TableHeaderCell>
-                <TableHeaderCell className="text-right">Balance</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {statement.transactions.map((t: any, index: number) => (
-                <TableRow key={index}>
-                  <TableCell className="font-mono text-xs">{new Date(t.date).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <Badge variant={t.type === 'Payment' ? 'success' : 'info'}>{t.type}</Badge>
-                  </TableCell>
-                  <TableCell className="text-xs text-zinc-550 max-w-xs truncate">{t.details}</TableCell>
-                  <TableCell className="text-right font-medium text-red-600 font-mono">
-                    {t.debit > 0 ? `+₹${t.debit.toLocaleString('en-IN')}` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right font-medium text-emerald-600 font-mono">
-                    {t.credit > 0 ? `-₹${t.credit.toLocaleString('en-IN')}` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
-                    ₹{t.balance.toLocaleString('en-IN')}
-                  </TableCell>
+          <div className="hidden md:block">
+            <TableContainer>
+              <TableHeader>
+                <TableRow>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Type</TableHeaderCell>
+                  <TableHeaderCell>Details</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Debit (Sales)</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Credit (Received)</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Balance</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </TableContainer>
+              </TableHeader>
+              <TableBody>
+                {statement.transactions.map((t: any, index: number) => (
+                  <TableRow key={index}>
+                    <TableCell className="font-mono text-xs">{new Date(t.date).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      <Badge variant={t.type === 'Payment' ? 'success' : 'info'}>{t.type}</Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-zinc-550 max-w-xs truncate">{t.details}</TableCell>
+                    <TableCell className="text-right font-medium text-red-600 font-mono">
+                      {t.debit > 0 ? `+₹${t.debit.toLocaleString('en-IN')}` : '-'}
+                    </TableCell>
+                    <TableCell className="text-right font-medium text-emerald-600 font-mono">
+                      {t.credit > 0 ? `-₹${t.credit.toLocaleString('en-IN')}` : '-'}
+                    </TableCell>
+                    <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
+                      ₹{t.balance.toLocaleString('en-IN')}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </TableContainer>
+          </div>
+
+          {/* Mobile List Layout */}
+          <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
+            {statement.transactions.map((t: any, index: number) => (
+              <Card key={index} className="p-4 space-y-3.5 select-none hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h4 className="text-sm font-bold text-zinc-900 dark:text-white leading-tight font-heading">
+                      {t.details || 'Milk Intake / Clearing'}
+                    </h4>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <span className="text-[10px] text-zinc-400 font-mono">{new Date(t.date).toLocaleDateString()}</span>
+                      <Badge variant={t.type === 'Payment' ? 'success' : 'info'}>{t.type}</Badge>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-zinc-805 dark:text-zinc-205 font-mono">
+                    Bal: ₹{t.balance.toLocaleString('en-IN')}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-center text-[11px] pt-2.5 border-t border-zinc-100 dark:border-zinc-800/60 font-mono">
+                  <div>
+                    <span className="text-zinc-450 dark:text-zinc-500">Debit (Sales):</span>{' '}
+                    <span className="text-red-650 font-bold">
+                      {t.debit > 0 ? `+₹${t.debit.toLocaleString('en-IN')}` : '-'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-450 dark:text-zinc-500">Credit (Recv):</span>{' '}
+                    <span className="text-emerald-600 font-bold">
+                      {t.credit > 0 ? `-₹${t.credit.toLocaleString('en-IN')}` : '-'}
+                    </span>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
       ) : (
         <Card className="p-12 text-center border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center">

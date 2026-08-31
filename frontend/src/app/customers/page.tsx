@@ -224,37 +224,53 @@ export default function CustomersPage() {
         {/* Mobile Layout cards */}
         <div className="grid grid-cols-1 gap-4 md:hidden print:hidden">
           {customers.map((c) => (
-            <Card key={c._id} className="space-y-4">
+            <Card key={c._id} className="space-y-4 p-5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all select-none">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded">
-                    {c.customerId}
-                  </span>
-                  <h3 className="text-base font-bold text-zinc-900 dark:text-white mt-1.5">{c.name}</h3>
-                  <p className="text-xs text-zinc-500 mt-1">{c.mobile}</p>
+                  <h3 className="text-base font-bold text-zinc-900 dark:text-white leading-tight font-heading">{c.name}</h3>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className="font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/5 dark:bg-blue-500/15 px-2 py-0.5 rounded border border-blue-500/10">
+                      {c.customerId}
+                    </span>
+                    <span className="text-xs text-zinc-500">{c.mobile}</span>
+                  </div>
                 </div>
                 <Badge variant={c.status === 'Active' ? 'success' : 'neutral'}>{c.status}</Badge>
               </div>
 
-              <div className="flex justify-between items-center text-xs text-zinc-500 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+              <div className="grid grid-cols-2 gap-4 py-1.5 border-t border-b border-zinc-100 dark:border-zinc-800/60 my-2">
                 <div>
-                  <p className="text-zinc-400 uppercase tracking-wider text-[10px]">Outstanding Balance</p>
-                  <p className="text-base font-bold text-red-650 mt-0.5">₹{c.outstandingBalance.toLocaleString('en-IN')}</p>
+                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Milk Type</p>
+                  <p className="text-xs font-semibold text-zinc-750 dark:text-zinc-350 mt-1">{c.milkType}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Rates (Cow / Buf)</p>
+                  <p className="text-xs font-semibold text-zinc-750 dark:text-zinc-350 mt-1">₹{c.cowRate} / ₹{c.buffaloRate}</p>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center text-xs">
+                <div>
+                  <p className="text-zinc-400 uppercase tracking-wider text-[10px] font-bold">Outstanding</p>
+                  <p className={`text-base font-bold mt-0.5 ${c.outstandingBalance > 0 ? 'text-red-650' : 'text-zinc-500'}`}>
+                    ₹{c.outstandingBalance.toLocaleString('en-IN')}
+                  </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => openProfile(c)}>
-                    <Eye className="h-4 w-4" />
+                  <Button variant="secondary" size="sm" onClick={() => openProfile(c)} className="font-semibold text-xs py-2 px-3">
+                    View
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(c)}>
-                    <Edit className="h-4 w-4 text-blue-500" />
+                  <Button variant="secondary" size="sm" onClick={() => openEdit(c)} className="font-semibold text-xs py-2 px-3">
+                    Edit
                   </Button>
                   <a 
                     href={generateWhatsAppLink(c.mobile, c.name, c.outstandingBalance)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center p-2 bg-green-50 text-green-600 rounded-lg"
+                    className="inline-flex items-center justify-center p-2 bg-green-500/10 dark:bg-green-500/20 text-green-600 dark:text-green-400 rounded-lg hover:bg-green-500/20 active:scale-95 transition-all"
+                    title="Send WhatsApp Reminder"
                   >
-                    <MessageCircle className="h-4 w-4" />
+                    <MessageCircle className="h-4.5 w-4.5" />
                   </a>
                 </div>
               </div>
@@ -291,7 +307,7 @@ export default function CustomersPage() {
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
                 />
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Milk Type</label>
                     <select 
@@ -357,7 +373,7 @@ export default function CustomersPage() {
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
                 />
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Milk Type</label>
                     <select 
