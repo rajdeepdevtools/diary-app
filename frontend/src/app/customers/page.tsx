@@ -163,7 +163,7 @@ export default function CustomersPage() {
         </div>
 
         {/* Desktop Customer Table */}
-        <div className="hidden md:block">
+        <div className="hidden md:block print:block">
           <TableContainer>
             <TableHeader>
               <TableRow>
@@ -174,7 +174,7 @@ export default function CustomersPage() {
                 <TableHeaderCell>Rates (Cow/Buff)</TableHeaderCell>
                 <TableHeaderCell>Status</TableHeaderCell>
                 <TableHeaderCell>Outstanding</TableHeaderCell>
-                <TableHeaderCell className="text-right">Actions</TableHeaderCell>
+                <TableHeaderCell className="text-right print:hidden">Actions</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -195,7 +195,7 @@ export default function CustomersPage() {
                   <TableCell className={`font-bold ${c.outstandingBalance > 0 ? 'text-red-650' : 'text-zinc-500'}`}>
                     ₹{c.outstandingBalance.toLocaleString('en-IN')}
                   </TableCell>
-                  <TableCell className="text-right space-x-1">
+                  <TableCell className="text-right space-x-1 print:hidden">
                     <Button variant="ghost" size="sm" onClick={() => openProfile(c)} title="View CRM Profile">
                       <Eye className="h-4 w-4 text-zinc-400 hover:text-zinc-700" />
                     </Button>
