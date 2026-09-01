@@ -9,6 +9,8 @@ export interface LicenseStatus {
   startDate: string;
   expiryDate: string;
   daysRemaining: number;
+  totalTrialDays?: number;
+  daysPassed?: number;
   isTrial: boolean;
   isActive: boolean;
   isExpired: boolean;

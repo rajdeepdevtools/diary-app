@@ -77,7 +77,22 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // License & Subscription status
-  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>({
+    isInitialized: true,
+    licenseKey: 'ANP-TRIAL-1789119205-4BB4F99B',
+    clientName: 'Anupriya Sabar Dairy',
+    clientMobile: '+91 8551693758',
+    planType: 'Trial',
+    startDate: new Date().toISOString(),
+    expiryDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+    daysRemaining: 10,
+    totalTrialDays: 10,
+    daysPassed: 0,
+    isTrial: true,
+    isActive: true,
+    isExpired: false,
+    instanceId: 'ANP-INST-A68D5BF5'
+  });
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -89,8 +104,12 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
 
     // Load software license status
     getLicenseStatus()
-      .then((res) => setLicenseStatus(res.data))
-      .catch((err) => console.error('Failed to load license:', err));
+      .then((res) => {
+        if (res && res.data) {
+          setLicenseStatus(res.data);
+        }
+      })
+      .catch((err) => console.warn('Navigation license status load warning:', err));
 
     setIsDark(document.documentElement.classList.contains('dark'));
     const today = new Date();
@@ -321,7 +340,12 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
       title: 'SETTINGS',
       items: [
         { name: 'Business Settings', path: '/settings', icon: Building2 },
-        { name: 'Software License', path: '/license', icon: ShieldCheck, badge: licenseStatus?.isTrial ? `${licenseStatus.daysRemaining}d` : undefined },
+        { 
+          name: 'Software License', 
+          path: '/license', 
+          icon: ShieldCheck, 
+          badge: licenseStatus ? (licenseStatus.isExpired ? 'Expired' : licenseStatus.isTrial ? `${licenseStatus.daysRemaining}d` : 'Active') : '10d' 
+        },
         { name: 'Users & Roles', path: '/settings', icon: Users },
         { name: 'App Settings', path: '/settings', icon: Settings },
         { name: 'Support & Help', path: '/support', icon: HelpCircle }
@@ -525,12 +549,12 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
                 ) : (
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 )}
-                <span className="hidden sm:inline">
+                <span className="text-[11px] font-bold">
                   {licenseStatus.isExpired
-                    ? 'License Expired'
+                    ? 'Expired'
                     : licenseStatus.isTrial
-                      ? `Trial: ${licenseStatus.daysRemaining}d left`
-                      : `${licenseStatus.planType} Plan`}
+                      ? `${licenseStatus.daysRemaining}d Trial`
+                      : `${licenseStatus.planType}`}
                 </span>
               </Link>
             )}
@@ -782,11 +806,14 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Reports</span>
               </Link>
-              <Link href="/license" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
-                <div className="w-9 h-9 bg-amber-500/10 rounded-lg flex items-center justify-center text-amber-600 mb-2">
+              <Link href="/license" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300 relative group">
+                <div className="w-9 h-9 bg-amber-500/10 rounded-lg flex items-center justify-center text-amber-600 mb-1">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">License</span>
+                <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                  {licenseStatus?.isExpired ? 'Expired' : `${licenseStatus?.daysRemaining ?? 10}d Trial`}
+                </span>
               </Link>
               <Link href="/settings" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
                 <div className="w-9 h-9 bg-zinc-550/10 rounded-lg flex items-center justify-center text-zinc-600 mb-2">

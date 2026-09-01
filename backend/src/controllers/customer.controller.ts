@@ -6,6 +6,46 @@ import { Payment } from '../models/Payment';
 import { Sale } from '../models/Sale';
 import { AuditLog } from '../models/AuditLog';
 
+/**
+ * Helper to dynamically compute real ledger balance for customers
+ * Real Balance = Total Milk Supplied - Total Khata Feed/Product Sales - Total Payments Made
+ */
+export const calculateCustomerRealBalances = async (customerIds: any[]): Promise<Map<string, number>> => {
+  if (!customerIds.length) return new Map();
+
+  const [milkTotals, saleTotals, paymentTotals] = await Promise.all([
+    MilkEntry.aggregate([
+      { $match: { customerId: { $in: customerIds }, isDeleted: false } },
+      { $group: { _id: '$customerId', total: { $sum: '$amount' } } }
+    ]),
+    Sale.aggregate([
+      { $match: { customerId: { $in: customerIds }, paymentMode: 'Credit / Khata', isDeleted: false } },
+      { $group: { _id: '$customerId', total: { $sum: '$totalAmount' } } }
+    ]),
+    Payment.aggregate([
+      { $match: { customerId: { $in: customerIds }, isDeleted: false } },
+      { $group: { _id: '$customerId', total: { $sum: '$amount' } } }
+    ])
+  ]);
+
+  const milkMap = new Map(milkTotals.map(m => [m._id.toString(), m.total || 0]));
+  const saleMap = new Map(saleTotals.map(s => [s._id.toString(), s.total || 0]));
+  const payMap = new Map(paymentTotals.map(p => [p._id.toString(), p.total || 0]));
+
+  const balanceMap = new Map<string, number>();
+
+  for (const cId of customerIds) {
+    const idStr = cId.toString();
+    const milk = milkMap.get(idStr) || 0;
+    const sales = saleMap.get(idStr) || 0;
+    const payments = payMap.get(idStr) || 0;
+    const realBalance = Math.floor(milk - sales - payments);
+    balanceMap.set(idStr, realBalance);
+  }
+
+  return balanceMap;
+};
+
 export const getCustomers = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const { search, milkType, status, page = 1, limit = 10, sortBy = 'customerId', sortOrder = 'asc' } = req.query;
@@ -39,9 +79,27 @@ export const getCustomers = async (req: AuthenticatedRequest, res: Response, nex
 
     const total = await Customer.countDocuments(filter);
 
+    // Compute exact real ledger balance for all retrieved customers
+    const customerIds = customers.map(c => c._id);
+    const balanceMap = await calculateCustomerRealBalances(customerIds);
+
+    const updatedCustomers = customers.map(c => {
+      const idStr = c._id.toString();
+      const realBal = balanceMap.has(idStr) ? balanceMap.get(idStr)! : 0;
+
+      // Asynchronously heal/sync stored balance in DB if mismatch
+      if (c.outstandingBalance !== realBal) {
+        Customer.updateOne({ _id: c._id }, { $set: { outstandingBalance: realBal } }).exec().catch(console.error);
+      }
+
+      const cObj = c.toObject ? c.toObject() : { ...c };
+      cObj.outstandingBalance = realBal;
+      return cObj;
+    });
+
     res.status(200).json({
       success: true,
-      data: customers,
+      data: updatedCustomers,
       pagination: {
         total,
         page: pageNum,
@@ -60,7 +118,19 @@ export const getCustomerById = async (req: AuthenticatedRequest, res: Response, 
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
-    res.status(200).json({ success: true, data: customer });
+
+    const balanceMap = await calculateCustomerRealBalances([customer._id]);
+    const realBal = balanceMap.get(customer._id.toString()) ?? 0;
+
+    if (customer.outstandingBalance !== realBal) {
+      customer.outstandingBalance = realBal;
+      await Customer.updateOne({ _id: customer._id }, { $set: { outstandingBalance: realBal } });
+    }
+
+    const cObj = customer.toObject ? customer.toObject() : { ...customer };
+    cObj.outstandingBalance = realBal;
+
+    res.status(200).json({ success: true, data: cObj });
   } catch (error) {
     next(error);
   }
@@ -212,7 +282,7 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
     const endDate = to ? new Date(to as string) : new Date();
 
     // Opening balance calculation
-    // Cumulative sum of prior (MilkEntry + Credit Sales) - Payments
+    // Cumulative sum of prior MilkEntry - (Prior Credit Sales + Prior Payments)
     const priorMilk = await MilkEntry.aggregate([
       { $match: { customerId: customer._id, isDeleted: false, date: { $lt: startDate } } },
       { $group: { _id: null, total: { $sum: '$amount' } } }
@@ -228,7 +298,7 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
 
-    const openingBalance = Math.floor((priorMilk[0]?.total || 0) + (priorSales[0]?.total || 0) - (priorPayments[0]?.total || 0));
+    const openingBalance = Math.floor((priorMilk[0]?.total || 0) - (priorSales[0]?.total || 0) - (priorPayments[0]?.total || 0));
 
     const milkEntries = await MilkEntry.find({
       customerId: customer._id,
@@ -266,9 +336,9 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       const itemsDesc = sale.items.map((i: any) => `${i.quantity} ${i.unit} ${i.itemName}`).join(', ');
       rawTransactions.push({
         date: new Date(sale.date),
-        type: 'Product / Feed Sale',
-        debit: Math.floor(sale.totalAmount),
-        credit: 0,
+        type: 'Product / Feed (Khata)',
+        debit: 0,
+        credit: Math.floor(sale.totalAmount),
         details: `${itemsDesc} (${sale.invoiceNumber})`
       });
     });

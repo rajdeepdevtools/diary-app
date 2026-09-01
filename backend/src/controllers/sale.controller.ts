@@ -63,9 +63,9 @@ export const createSale = async (req: AuthenticatedRequest, res: Response, next:
 
     await newSale.save();
 
-    // If Credit sale, update customer outstanding balance
+    // If Credit sale, deduct sale amount from customer's khata / balance
     if (isCredit && customerDoc) {
-      customerDoc.outstandingBalance = Math.floor(Number(customerDoc.outstandingBalance) + totalAmount);
+      customerDoc.outstandingBalance = Math.floor(Number(customerDoc.outstandingBalance) - totalAmount);
       await customerDoc.save();
     }
 
@@ -138,11 +138,11 @@ export const deleteSale = async (req: AuthenticatedRequest, res: Response, next:
       return res.status(404).json({ success: false, message: 'Sale not found.' });
     }
 
-    // If Credit sale, reduce customer's outstanding balance
+    // If Credit sale was cancelled/deleted, restore customer's balance
     if (sale.paymentMode === 'Credit / Khata' && sale.customerId) {
       const customer = await Customer.findById(sale.customerId);
       if (customer) {
-        customer.outstandingBalance = Math.floor(Number(customer.outstandingBalance) - sale.totalAmount);
+        customer.outstandingBalance = Math.floor(Number(customer.outstandingBalance) + sale.totalAmount);
         await customer.save();
       }
     }

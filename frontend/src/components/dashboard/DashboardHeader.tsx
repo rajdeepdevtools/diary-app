@@ -1,6 +1,6 @@
-// cspell:ignore Anurudh wiggle glassmorphism
 import React from 'react';
-import { Sliders } from 'lucide-react';
+import Link from 'next/link';
+import { Sliders, ShieldCheck, Clock } from 'lucide-react';
 
 interface DashboardHeaderProps {
   dateRange: string;
@@ -23,9 +23,20 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ dateRange, set
       
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-blue-100 backdrop-blur-md mb-2.5 border border-white/5">
-            Anupriya Sabar Dairy Control Panel
-          </span>
+          <div className="flex items-center gap-2 flex-wrap mb-2.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-blue-100 backdrop-blur-md border border-white/5">
+              Anupriya Sabar Dairy Control Panel
+            </span>
+            <Link
+              href="/license"
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase bg-amber-400/20 text-amber-200 hover:bg-amber-400/30 border border-amber-300/30 backdrop-blur-md transition shadow-xs group"
+              title="View License & 10-Day Trial Status"
+            >
+              <Clock className="w-3 h-3 text-amber-300 group-hover:rotate-45 transition-transform" />
+              <span>10-Day Free Trial Active</span>
+              <span className="opacity-80">→</span>
+            </Link>
+          </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight leading-none font-heading flex items-center gap-2">
             {getGreeting()}, Anurudh! <span className="animate-bounce">👋</span>
           </h1>

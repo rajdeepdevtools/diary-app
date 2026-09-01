@@ -524,23 +524,57 @@ export default function SalesPage() {
                   </div>
 
                   {buyerType === 'registered' ? (
-                    <div>
-                      <label className="block text-xs font-bold text-zinc-500 uppercase tracking-wider mb-1">
-                        Select Customer / Farmer
-                      </label>
-                      <select
-                        required
-                        value={selectedCustomerId}
-                        onChange={(e) => setSelectedCustomerId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">-- Choose Customer --</option>
-                        {customers.map((c) => (
-                          <option key={c._id} value={c._id}>
-                            {c.name} ({c.customerId}) - Bal: ₹{c.outstandingBalance || 0}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="block text-xs font-bold text-zinc-500 uppercase tracking-wider mb-1">
+                          Select Customer / Farmer
+                        </label>
+                        <select
+                          required
+                          value={selectedCustomerId}
+                          onChange={(e) => setSelectedCustomerId(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="">-- Choose Customer --</option>
+                          {customers.map((c) => (
+                            <option key={c._id} value={c._id}>
+                              {c.name} ({c.customerId}) - Khata Bal: ₹{c.outstandingBalance || 0}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Real-time Khata Balance Deduction Calculation Card */}
+                      {selectedCustomerId && (() => {
+                        const selCust = customers.find(c => c._id === selectedCustomerId);
+                        const currentBal = Number(selCust?.outstandingBalance || 0);
+                        const billTotal = calculateTotal();
+                        const afterBal = currentBal - billTotal;
+                        return (
+                          <div className="p-3 bg-zinc-50 dark:bg-zinc-800/60 rounded-xl border border-zinc-200 dark:border-zinc-700/80 space-y-1.5 text-xs">
+                            <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400 font-medium">
+                              <span>Current Khata Balance:</span>
+                              <span className="font-mono font-bold text-zinc-900 dark:text-white">
+                                ₹{currentBal.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            {paymentMode === 'Credit / Khata' && (
+                              <>
+                                <div className="flex justify-between items-center text-red-600 dark:text-red-400 font-medium">
+                                  <span>Bill Deduction Amount:</span>
+                                  <span className="font-mono font-bold">- ₹{billTotal.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="pt-1.5 border-t border-zinc-200 dark:border-zinc-700 flex justify-between items-center font-bold">
+                                  <span className="text-zinc-700 dark:text-zinc-300">Khata Balance After Bill:</span>
+                                  <span className={`font-mono text-sm ${afterBal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                    ₹{afterBal.toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -595,15 +629,26 @@ export default function SalesPage() {
                       onChange={(e) => setPaymentMode(e.target.value as any)}
                       className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="Cash">💵 Cash (Paid)</option>
-                      <option value="UPI">📱 UPI / PhonePe / GPay (Paid)</option>
-                      <option value="Credit / Khata">📒 Credit / Khata (Add to Ledger)</option>
+                      <option value="Credit / Khata">📒 Credit / Khata (Deduct from Customer Khata)</option>
+                      <option value="Cash">💵 Cash (Direct Payment)</option>
+                      <option value="UPI">📱 UPI / PhonePe / GPay (Online Paid)</option>
                       <option value="Bank Transfer">🏦 Bank Transfer (Paid)</option>
                     </select>
-                    {paymentMode === 'Credit / Khata' && (
-                      <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-semibold">
-                        ⚠️ This ₹{calculateTotal()} will be added to the customer's outstanding balance / ledger.
-                      </p>
+
+                    {paymentMode === 'Credit / Khata' ? (
+                      <div className="mt-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                        <span className="text-amber-600 font-bold">ℹ️</span>
+                        <span>
+                          ₹{calculateTotal().toLocaleString('en-IN')} will be <strong>deducted (-)</strong> from the customer's available Khata balance upon saving.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+                        <span>✅</span>
+                        <span>
+                          Instant {paymentMode} settlement. Customer's khata balance will remain unchanged.
+                        </span>
+                      </div>
                     )}
                   </div>
 

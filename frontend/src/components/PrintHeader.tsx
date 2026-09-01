@@ -20,7 +20,7 @@ export const PrintHeader: React.FC<PrintHeaderProps> = ({ title }) => {
       <div className="text-right text-sm text-zinc-700 space-y-1">
         <p className="font-semibold">Khanjahanpur, Manpur, Gaya</p>
         <p>Bihar, 823003</p>
-        <p>Phone: +91 7301232069</p>
+        <p>Phone: +91 8651693758</p>
       </div>
     </div>
   );
