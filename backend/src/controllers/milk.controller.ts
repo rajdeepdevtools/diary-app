@@ -32,8 +32,8 @@ export const createMilkEntry = async (req: AuthenticatedRequest, res: Response, 
       });
     }
 
-    // Backend validates the calculation
-    const amount = Number((quantity * rate).toFixed(2));
+    // Backend validates the calculation - store amount strictly as integer ignoring decimal fraction
+    const amount = Math.floor(Number(quantity) * Number(rate));
 
     const newEntry = new MilkEntry({
       date: new Date(date),
@@ -49,8 +49,8 @@ export const createMilkEntry = async (req: AuthenticatedRequest, res: Response, 
 
     await newEntry.save();
 
-    // Increment customer balance
-    customer.outstandingBalance = Number((customer.outstandingBalance + amount).toFixed(2));
+    // Increment customer balance (integer precision)
+    customer.outstandingBalance = Math.floor(Number(customer.outstandingBalance) + amount);
     await customer.save();
 
     await AuditLog.create({
@@ -102,7 +102,7 @@ export const bulkMilkEntry = async (req: AuthenticatedRequest, res: Response, ne
 
       if (duplicate) continue; // Skip to prevent accidental duplicate entries
 
-      const amount = Number((quantity * rate).toFixed(2));
+      const amount = Math.floor(Number(quantity) * Number(rate));
 
       const newEntry = new MilkEntry({
         date: new Date(date),
@@ -117,7 +117,7 @@ export const bulkMilkEntry = async (req: AuthenticatedRequest, res: Response, ne
 
       await newEntry.save();
 
-      customer.outstandingBalance = Number((customer.outstandingBalance + amount).toFixed(2));
+      customer.outstandingBalance = Math.floor(Number(customer.outstandingBalance) + amount);
       await customer.save();
 
       savedEntries.push(newEntry);
@@ -181,7 +181,7 @@ export const updateMilkEntry = async (req: AuthenticatedRequest, res: Response, 
     }
 
     const oldAmount = entry.amount;
-    const newAmount = Number((quantity * rate).toFixed(2));
+    const newAmount = Math.floor(Number(quantity) * Number(rate));
 
     entry.quantity = quantity ?? entry.quantity;
     entry.rate = rate ?? entry.rate;
@@ -192,8 +192,8 @@ export const updateMilkEntry = async (req: AuthenticatedRequest, res: Response, 
 
     await entry.save();
 
-    // Adjust outstanding balance
-    customer.outstandingBalance = Number((customer.outstandingBalance - oldAmount + newAmount).toFixed(2));
+    // Adjust outstanding balance (integer precision)
+    customer.outstandingBalance = Math.floor(Number(customer.outstandingBalance) - oldAmount + newAmount);
     await customer.save();
 
     await AuditLog.create({

@@ -18,7 +18,7 @@ export const authenticateToken = (req: AuthenticatedRequest, res: Response, next
 
   jwt.verify(token, process.env.JWT_SECRET || 'supersecretjwtkey12345!', (err, user) => {
     if (err) {
-      return res.status(403).json({ success: false, message: 'Invalid or Expired Token' });
+      return res.status(401).json({ success: false, message: 'Invalid or Expired Token' });
     }
     req.user = user as AuthenticatedRequest['user'];
     next();

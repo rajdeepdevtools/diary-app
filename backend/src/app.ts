@@ -11,6 +11,9 @@ import reportRoutes from './routes/report.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import settingsRoutes from './routes/settings.routes';
 import auditRoutes from './routes/audit.routes';
+import licenseRoutes from './routes/license.routes';
+import saleRoutes from './routes/sale.routes';
+import { checkLicense } from './middleware/license';
 
 const app = express();
 
@@ -24,10 +27,15 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'healthy', timestamp: new Date() });
 });
 
+// Enforce software license validation
+app.use(checkLicense);
+
 // API routes definition mapping
 app.use('/api/auth', authRoutes);
+app.use('/api/license', licenseRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/milk', milkRoutes);
+app.use('/api/sales', saleRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/invoices', invoiceRoutes);

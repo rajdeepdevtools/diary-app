@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../middleware/auth';
 import { Customer } from '../models/Customer';
 import { MilkEntry } from '../models/MilkEntry';
 import { Payment } from '../models/Payment';
+import { Sale } from '../models/Sale';
 import { AuditLog } from '../models/AuditLog';
 
 export const getCustomers = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
@@ -211,10 +212,15 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
     const endDate = to ? new Date(to as string) : new Date();
 
     // Opening balance calculation
-    // Cumulative sum of prior MilkEntry amount - Payment amount
+    // Cumulative sum of prior (MilkEntry + Credit Sales) - Payments
     const priorMilk = await MilkEntry.aggregate([
       { $match: { customerId: customer._id, isDeleted: false, date: { $lt: startDate } } },
       { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+
+    const priorSales = await Sale.aggregate([
+      { $match: { customerId: customer._id, paymentMode: 'Credit / Khata', isDeleted: false, date: { $lt: startDate } } },
+      { $group: { _id: null, total: { $sum: '$totalAmount' } } }
     ]);
 
     const priorPayments = await Payment.aggregate([
@@ -222,10 +228,17 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
 
-    const openingBalance = (priorMilk[0]?.total || 0) - (priorPayments[0]?.total || 0);
+    const openingBalance = Math.floor((priorMilk[0]?.total || 0) + (priorSales[0]?.total || 0) - (priorPayments[0]?.total || 0));
 
     const milkEntries = await MilkEntry.find({
       customerId: customer._id,
+      isDeleted: false,
+      date: { $gte: startDate, $lte: endDate }
+    }).sort({ date: 1 });
+
+    const creditSales = await Sale.find({
+      customerId: customer._id,
+      paymentMode: 'Credit / Khata',
       isDeleted: false,
       date: { $gte: startDate, $lte: endDate }
     }).sort({ date: 1 });
@@ -236,35 +249,52 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       date: { $gte: startDate, $lte: endDate }
     }).sort({ date: 1 });
 
-    const ledger: any[] = [];
-    let runningBalance = openingBalance;
+    const rawTransactions: any[] = [];
 
     milkEntries.forEach((entry) => {
-      runningBalance += entry.amount;
-      ledger.push({
-        date: entry.date,
+      const entryAmount = Math.floor(entry.amount);
+      rawTransactions.push({
+        date: new Date(entry.date),
         type: 'Milk Entry',
-        debit: entry.amount,
+        debit: entryAmount,
         credit: 0,
-        balance: Number(runningBalance.toFixed(2)),
         details: `${entry.quantity}L ${entry.milkType} @ ₹${entry.rate}/L (${entry.shift})`
       });
     });
 
+    creditSales.forEach((sale) => {
+      const itemsDesc = sale.items.map((i: any) => `${i.quantity} ${i.unit} ${i.itemName}`).join(', ');
+      rawTransactions.push({
+        date: new Date(sale.date),
+        type: 'Product / Feed Sale',
+        debit: Math.floor(sale.totalAmount),
+        credit: 0,
+        details: `${itemsDesc} (${sale.invoiceNumber})`
+      });
+    });
+
     payments.forEach((payment) => {
-      runningBalance -= payment.amount;
-      ledger.push({
-        date: payment.date,
+      const paymentAmount = Math.floor(payment.amount);
+      rawTransactions.push({
+        date: new Date(payment.date),
         type: 'Payment Received',
         debit: 0,
-        credit: payment.amount,
-        balance: Number(runningBalance.toFixed(2)),
+        credit: paymentAmount,
         details: `${payment.paymentMethod} (${payment.paymentId})`
       });
     });
 
     // Chronological sorting
-    ledger.sort((a, b) => a.date.getTime() - b.date.getTime());
+    rawTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+    let runningBalance = openingBalance;
+    const ledger = rawTransactions.map((tx) => {
+      runningBalance += tx.debit - tx.credit;
+      return {
+        ...tx,
+        balance: Math.floor(runningBalance)
+      };
+    });
 
     res.status(200).json({
       success: true,
@@ -272,7 +302,7 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
         customer,
         openingBalance,
         transactions: ledger,
-        closingBalance: Number(runningBalance.toFixed(2))
+        closingBalance: Math.floor(runningBalance)
       }
     });
   } catch (error) {

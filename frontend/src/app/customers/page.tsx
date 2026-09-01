@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navigation } from '../../components/Navigation';
 import { getCustomers, createCustomer, updateCustomer, deleteCustomer } from '../../services/customer.service';
 import { Search, UserPlus, Phone, MapPin, MessageCircle, X, Edit, Eye, Trash2, Printer } from 'lucide-react';
@@ -17,6 +17,7 @@ export default function CustomersPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showProfileDrawer, setShowProfileDrawer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -26,6 +27,17 @@ export default function CustomersPage() {
     cowRate: '',
     buffaloRate: ''
   });
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Load all customers ONCE — filtering is done client-side for instant response
   const loadCustomers = async () => {
@@ -144,16 +156,16 @@ export default function CustomersPage() {
   return (
     <Navigation>
       <div className="space-y-6">
-        <div className="flex justify-between items-center print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Customers Register</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Customers Register</h1>
             <p className="text-zinc-500 text-sm">Manage client details, default rates, outstanding balances and statements</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => window.print()} className="gap-2">
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => window.print()} className="gap-2 text-xs sm:text-sm">
               <Printer className="h-4 w-4" /> Print
             </Button>
-            <Button onClick={() => setShowAddModal(true)} className="gap-2">
+            <Button onClick={() => setShowAddModal(true)} className="gap-2 text-xs sm:text-sm">
               <UserPlus className="h-4 w-4" /> Add Customer
             </Button>
           </div>
@@ -178,43 +190,92 @@ export default function CustomersPage() {
             </div>
           </div>
         )}
+              {/* Search Bar — visible on mobile AND desktop, hidden in print */}
+        <div ref={searchRef} className="relative print:hidden">
+          {/* Input row with clear button */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search by customer ID, name or mobile number..."
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setShowSuggestions(true); }}
+              onFocus={() => setShowSuggestions(true)}
+              className="block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 placeholder-zinc-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all outline-none text-sm pl-10 pr-10 py-2.5"
+            />
+            {search && (
+              <button
+                onClick={() => { setSearch(''); setShowSuggestions(false); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
-        {/* Search Bar — visible on mobile AND desktop, hidden in print */}
-        <div className="relative print:hidden" onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
-          <Input
-            type="text"
-            placeholder="Search by customer ID, name or mobile..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setShowSuggestions(true); }}
-            onFocus={() => setShowSuggestions(true)}
-            icon={<Search className="h-4 w-4" />}
-          />
           {/* Live Dropdown Suggestions */}
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl overflow-hidden">
-              {suggestions.map((c) => (
-                <button
-                  key={c._id}
-                  onMouseDown={() => handleSearchSelect(c)}
-                  className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left border-b border-zinc-100 dark:border-zinc-800 last:border-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
-                      {c.name?.charAt(0)?.toUpperCase()}
+          {showSuggestions && (
+            <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-2xl overflow-hidden">
+              {suggestions.length === 0 && q ? (
+                <div className="px-4 py-6 text-center text-sm text-zinc-400">
+                  No customers found for &quot;{search}&quot;
+                </div>
+              ) : suggestions.length === 0 && !q ? (
+                // Show first 6 customers when search is empty and box is focused
+                allCustomers.slice(0, 6).map((c) => (
+                  <button
+                    key={c._id}
+                    type="button"
+                    onPointerDown={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    onTouchStart={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    onClick={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    className="w-full flex items-center justify-between px-4 py-3 hover:bg-blue-50 dark:hover:bg-zinc-800 transition-colors border-b border-zinc-100 dark:border-zinc-800 last:border-0 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-white text-sm font-bold flex items-center justify-center flex-shrink-0">
+                        {c.name?.charAt(0)?.toUpperCase()}
+                      </div>
+                      <div className="text-left">
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-white">{c.name}</p>
+                        <p className="text-[11px] text-zinc-400 font-mono">{c.customerId} · {c.mobile}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-900 dark:text-white">{c.name}</p>
-                      <p className="text-[11px] text-zinc-400 font-mono">{c.customerId} · {c.mobile}</p>
+                    <div className="text-right flex-shrink-0 ml-3">
+                      <p className={`text-sm font-bold ${c.outstandingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                        ₹{c.outstandingBalance?.toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[10px] text-zinc-400">outstanding</p>
                     </div>
-                  </div>
-                  <div className="text-right flex-shrink-0 ml-3">
-                    <p className={`text-sm font-bold font-mono ${c.outstandingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-                      ₹{c.outstandingBalance?.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-[10px] text-zinc-400">outstanding</p>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ))
+              ) : (
+                suggestions.map((c) => (
+                  <button
+                    key={c._id}
+                    type="button"
+                    onPointerDown={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    onTouchStart={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    onClick={(e) => { e.preventDefault(); handleSearchSelect(c); }}
+                    className="w-full flex items-center justify-between px-4 py-3 hover:bg-blue-50 dark:hover:bg-zinc-800 transition-colors border-b border-zinc-100 dark:border-zinc-800 last:border-0 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-white text-sm font-bold flex items-center justify-center flex-shrink-0">
+                        {c.name?.charAt(0)?.toUpperCase()}
+                      </div>
+                      <div className="text-left">
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-white">{c.name}</p>
+                        <p className="text-[11px] text-zinc-400 font-mono">{c.customerId} · {c.mobile}</p>
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0 ml-3">
+                      <p className={`text-sm font-bold ${c.outstandingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                        ₹{c.outstandingBalance?.toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[10px] text-zinc-400">outstanding</p>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

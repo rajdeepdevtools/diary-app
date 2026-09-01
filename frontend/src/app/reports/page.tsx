@@ -48,13 +48,13 @@ export default function ReportsPage() {
   return (
     <Navigation>
       <div className="space-y-6">
-        <div className="flex justify-between items-center print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Report Center</h1>
             <p className="text-zinc-500 text-sm">Run daily summaries, custom profit/loss reports, and audit statements</p>
           </div>
           {(dailyReport || profitLoss) && (
-            <Button variant="secondary" onClick={() => window.print()} className="gap-2">
+            <Button variant="secondary" onClick={() => window.print()} className="gap-2 text-xs sm:text-sm">
               <Printer className="h-4 w-4" /> Print Report
             </Button>
           )}

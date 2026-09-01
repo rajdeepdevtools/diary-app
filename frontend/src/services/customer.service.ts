@@ -1,5 +1,16 @@
 import API from './api';
 
+export interface Customer {
+  _id: string;
+  customerId: string;
+  name: string;
+  mobile?: string;
+  address?: string;
+  defaultMilkType?: 'Cow' | 'Buffalo';
+  defaultRate?: number;
+  outstandingBalance?: number;
+}
+
 export const getCustomers = async (params?: any) => {
   const response = await API.get('/customers', { params });
   return response.data;

@@ -68,16 +68,16 @@ export default function ExpensesPage() {
   return (
     <Navigation>
       <div className="space-y-6">
-        <div className="flex justify-between items-center print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Expense Register</h1>
             <p className="text-zinc-500 text-sm">Track feed costs, utilities, salary clearances, and dairy logistics</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => window.print()} className="gap-2">
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => window.print()} className="gap-2 text-xs sm:text-sm">
               <Printer className="h-4 w-4" /> Print Statement
             </Button>
-            <Button onClick={() => setShowModal(true)} variant="danger" className="gap-2">
+            <Button onClick={() => setShowModal(true)} variant="danger" className="gap-2 text-xs sm:text-sm">
               <PlusCircle className="h-4 w-4" /> Record Expense
             </Button>
           </div>

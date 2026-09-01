@@ -1,7 +1,7 @@
-// cspell:ignore Anupriya ANUPRIYA SABAR Panshuahar Anurudh glassmorphism fullscreenchange
-import React, { useState, useEffect } from 'react';
+// cspell:ignore Anupriya ANUPRIYA SABAR Panshuahar Anurudh glassmorphism fullscreenchange Khata mera Mujhe chahiye
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Users, 
@@ -12,30 +12,43 @@ import {
   TrendingUp, 
   Settings, 
   Menu, 
-  X,
-  Search,
-  Bell,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  BarChart3,
-  PieChart,
-  PlusCircle,
-  Layers,
-  History,
-  FileText,
-  MessageSquare,
-  ListTodo,
-  Sun,
-  Moon,
-  Calendar,
-  Building2,
-  HelpCircle,
-  Maximize,
-  Minimize,
-  LayoutGrid
+  X, 
+  Search, 
+  Bell, 
+  LogOut, 
+  ChevronLeft, 
+  ChevronRight, 
+  BarChart3, 
+  PieChart, 
+  PlusCircle, 
+  Layers, 
+  History, 
+  FileText, 
+  MessageSquare, 
+  ListTodo, 
+  Sun, 
+  Moon, 
+  Calendar, 
+  Building2, 
+  HelpCircle, 
+  Maximize, 
+  Minimize, 
+  LayoutGrid,
+  ArrowRight,
+  Sparkles,
+  Phone,
+  Check,
+  Command,
+  ShieldCheck,
+  AlertTriangle,
+  Clock,
+  Key,
+  ShoppingBag
 } from 'lucide-react';
 import { logout } from '../services/auth.service';
+import { getCustomers } from '../services/customer.service';
+import { generateWhatsAppLink } from '../utils/whatsapp';
+import { getLicenseStatus, activateLicenseKey, LicenseStatus } from '../services/license.service';
 
 interface NavigationProps {
   children: React.ReactNode;
@@ -43,6 +56,7 @@ interface NavigationProps {
 
 export const Navigation: React.FC<NavigationProps> = ({ children }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isDark, setIsDark] = useState(false);
@@ -54,6 +68,17 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
 
+  // Global Universal Search States
+  const [showSearchModal, setShowSearchModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [globalCustomers, setGlobalCustomers] = useState<any[]>([]);
+  const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
+  const [searchCategory, setSearchCategory] = useState<'all' | 'customers' | 'pages' | 'actions'>('all');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // License & Subscription status
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
@@ -61,6 +86,11 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
     } else {
       setIsAuthenticated(true);
     }
+
+    // Load software license status
+    getLicenseStatus()
+      .then((res) => setLicenseStatus(res.data))
+      .catch((err) => console.error('Failed to load license:', err));
 
     setIsDark(document.documentElement.classList.contains('dark'));
     const today = new Date();
@@ -111,6 +141,133 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
     localStorage.setItem('sidebar_collapsed', String(nextVal));
   };
 
+  // Load customer dataset when search modal is triggered
+  useEffect(() => {
+    if (showSearchModal) {
+      if (globalCustomers.length === 0) {
+        setIsLoadingCustomers(true);
+        getCustomers()
+          .then((res) => {
+            setGlobalCustomers(res.data || []);
+          })
+          .catch((err) => console.error(err))
+          .finally(() => setIsLoadingCustomers(false));
+      }
+      const timer = setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
+    } else {
+      setSearchQuery('');
+    }
+  }, [showSearchModal, globalCustomers.length]);
+
+  // Global hotkeys (Ctrl+K, Cmd+K, Escape)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearchModal((prev) => !prev);
+      } else if (e.key === 'Escape' && showSearchModal) {
+        setShowSearchModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSearchModal]);
+
+  const searchablePages = [
+    { name: 'Dashboard Overview', path: '/', icon: LayoutDashboard, category: 'Main', desc: 'Daily milk summaries, revenue charts and stats' },
+    { name: 'Customers Register', path: '/customers', icon: Users, category: 'Customers', desc: 'Manage client accounts, default rates and balances' },
+    { name: 'Customer Ledger (Khata)', path: '/ledger', icon: BookOpen, category: 'Customers', desc: 'Financial audit statement and printable account ledger' },
+    { name: 'Milk Entry & Collection', path: '/milk', icon: Milk, category: 'Milk Operations', desc: 'Daily morning & evening milk collection with FAT/SNF' },
+    { name: 'Payments & Receipts', path: '/payments', icon: CreditCard, category: 'Finance', desc: 'Record incoming and outgoing cash / online payments' },
+    { name: 'Invoices & Billing', path: '/invoices', icon: FileSpreadsheet, category: 'Finance', desc: 'Create, audit and print customer monthly bills' },
+    { name: 'Sales & Feed Billing', path: '/sales', icon: ShoppingBag, category: 'Finance', desc: 'Cattle feed & dairy product bills, POS sales register' },
+    { name: 'Expenses Tracker', path: '/expenses', icon: TrendingUp, category: 'Finance', desc: 'Log cattle feed, operational dairy costs & maintenance' },
+    { name: 'Reports & P&L Analytics', path: '/reports', icon: BarChart3, category: 'Reports', desc: 'Profit/Loss graphs, sales trends and financial metrics' },
+    { name: 'Business Settings', path: '/settings', icon: Building2, category: 'Settings', desc: 'Default milk rates, dairy info, printing configuration' },
+    { name: 'Software License', path: '/license', icon: ShieldCheck, category: 'Settings', desc: 'Manage 10-day trial status and activate license key' },
+    { name: 'Support & Help Desk', path: '/support', icon: HelpCircle, category: 'Support', desc: 'Get assistance and user manual instructions' },
+  ];
+
+  const searchableActions = [
+    {
+      name: 'Add New Customer',
+      icon: PlusCircle,
+      desc: 'Quickly register a new farmer/client profile',
+      action: () => {
+        setShowSearchModal(false);
+        router.push('/customers');
+      }
+    },
+    {
+      name: 'Record Milk Collection',
+      icon: Milk,
+      desc: 'Bulk or individual morning/evening milk entry',
+      action: () => {
+        setShowSearchModal(false);
+        router.push('/milk');
+      }
+    },
+    {
+      name: 'Receive Customer Payment',
+      icon: CreditCard,
+      desc: 'Record cash, online or cheque payment voucher',
+      action: () => {
+        setShowSearchModal(false);
+        router.push('/payments');
+      }
+    },
+    {
+      name: 'Generate Customer Invoice',
+      icon: FileSpreadsheet,
+      desc: 'Create billing statements for current period',
+      action: () => {
+        setShowSearchModal(false);
+        router.push('/invoices');
+      }
+    },
+    {
+      name: 'Switch Theme (Dark / Light)',
+      icon: isDark ? Sun : Moon,
+      desc: isDark ? 'Switch to clean light mode' : 'Switch to eye-friendly dark mode',
+      action: () => {
+        toggleDarkMode();
+      }
+    }
+  ];
+
+  const query = searchQuery.trim().toLowerCase();
+
+  const filteredCustomers = query
+    ? globalCustomers.filter((c) =>
+        c.name?.toLowerCase().includes(query) ||
+        c.customerId?.toLowerCase().includes(query) ||
+        c.mobile?.includes(query) ||
+        c.address?.toLowerCase().includes(query)
+      )
+    : globalCustomers.slice(0, 6);
+
+  const filteredPages = query
+    ? searchablePages.filter((p) =>
+        p.name.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query) ||
+        p.desc.toLowerCase().includes(query)
+      )
+    : searchablePages.slice(0, 4);
+
+  const filteredActions = query
+    ? searchableActions.filter((a) =>
+        a.name.toLowerCase().includes(query) ||
+        a.desc.toLowerCase().includes(query)
+      )
+    : searchableActions;
+
+  const totalResults = (searchCategory === 'all' || searchCategory === 'customers' ? filteredCustomers.length : 0) +
+                       (searchCategory === 'all' || searchCategory === 'pages' ? filteredPages.length : 0) +
+                       (searchCategory === 'all' || searchCategory === 'actions' ? filteredActions.length : 0);
+
   const navigationGroups = [
     {
       title: 'MAIN',
@@ -137,11 +294,11 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
     {
       title: 'FINANCE',
       items: [
+        { name: 'Sales & Feed Billing', path: '/sales', icon: ShoppingBag },
         { name: 'Payments', path: '/payments', icon: CreditCard },
         { name: 'Invoices', path: '/invoices', icon: FileSpreadsheet },
         { name: 'Receipts', path: '/payments', icon: FileText },
-        { name: 'Expenses', path: '/expenses', icon: TrendingUp },
-        { name: 'Sales', path: '/invoices', icon: TrendingUp }
+        { name: 'Expenses', path: '/expenses', icon: TrendingUp }
       ]
     },
     {
@@ -164,6 +321,7 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
       title: 'SETTINGS',
       items: [
         { name: 'Business Settings', path: '/settings', icon: Building2 },
+        { name: 'Software License', path: '/license', icon: ShieldCheck, badge: licenseStatus?.isTrial ? `${licenseStatus.daysRemaining}d` : undefined },
         { name: 'Users & Roles', path: '/settings', icon: Users },
         { name: 'App Settings', path: '/settings', icon: Settings },
         { name: 'Support & Help', path: '/support', icon: HelpCircle }
@@ -307,9 +465,9 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
       <div className="flex-1 flex flex-col min-w-0">
         
         {/* Top Header */}
-        <header className="h-16 bg-white/90 backdrop-blur-md dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-10 sticky top-0 print:hidden">
-          <div className="flex items-center gap-4 flex-1">
-            <button onClick={() => setIsOpen(true)} className="md:hidden p-2 -ml-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg">
+        <header className="h-16 bg-white/90 backdrop-blur-md dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-3 sm:px-6 lg:px-8 z-10 sticky top-0 print:hidden">
+          <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
+            <button onClick={() => setIsOpen(true)} className="md:hidden p-2 -ml-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg flex-shrink-0">
               <Menu className="w-5 h-5" />
             </button>
             <div className="hidden sm:flex flex-col text-left">
@@ -322,17 +480,60 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4">
-            {/* Search (Desktop) */}
-            <div className="relative hidden md:block w-64 lg:w-80">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-              <input 
-                type="text" 
-                placeholder="Search customer, invoice, payment..." 
-                className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 rounded-lg pl-10 pr-12 py-1.5 text-xs transition-all outline-none text-zinc-850 dark:text-zinc-150"
-              />
-              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-zinc-450 bg-zinc-100 dark:bg-zinc-700 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-650">Ctrl + K</span>
-            </div>
+          <div className="flex items-center gap-1.5 sm:gap-3">
+            {/* Search (Mobile Button) - Visible on small/mobile screens */}
+            <button
+              type="button"
+              onClick={() => setShowSearchModal(true)}
+              className="md:hidden p-2 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors flex items-center justify-center relative"
+              title="Quick Search (Ctrl+K)"
+              aria-label="Search"
+            >
+              <Search className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            </button>
+
+            {/* Search (Desktop Bar) */}
+            <button
+              type="button"
+              onClick={() => setShowSearchModal(true)}
+              className="relative hidden md:flex items-center w-56 lg:w-72 bg-zinc-50 dark:bg-zinc-800/90 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl pl-9 pr-2.5 py-1.5 transition-all text-xs text-zinc-400 group shadow-sm text-left"
+            >
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 group-hover:text-blue-500 transition-colors" />
+              <span className="truncate text-zinc-500 dark:text-zinc-400">Search customer, invoice, milk...</span>
+              <kbd className="ml-auto pointer-events-none inline-flex h-4 select-none items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 font-mono text-[9px] font-semibold text-zinc-400">
+                Ctrl K
+              </kbd>
+            </button>
+
+            {/* License Status Badge */}
+            {licenseStatus && (
+              <Link
+                href="/license"
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-xs select-none ${
+                  licenseStatus.isExpired
+                    ? 'bg-red-600 text-white animate-pulse'
+                    : licenseStatus.isTrial
+                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20'
+                      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20'
+                }`}
+                title={`License: ${licenseStatus.planType} - ${licenseStatus.daysRemaining} days remaining`}
+              >
+                {licenseStatus.isExpired ? (
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                ) : licenseStatus.isTrial ? (
+                  <Clock className="w-3.5 h-3.5 text-amber-500" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                )}
+                <span className="hidden sm:inline">
+                  {licenseStatus.isExpired
+                    ? 'License Expired'
+                    : licenseStatus.isTrial
+                      ? `Trial: ${licenseStatus.daysRemaining}d left`
+                      : `${licenseStatus.planType} Plan`}
+                </span>
+              </Link>
+            )}
 
             {/* Calendar/Date Badge */}
             <div className="hidden lg:flex items-center gap-2 bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/10 rounded-lg px-3 py-1 text-zinc-750 dark:text-zinc-300">
@@ -346,7 +547,7 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
             {/* Fullscreen Toggle */}
             <button 
               onClick={toggleFullscreen}
-              className="p-1.5 text-zinc-500 dark:text-zinc-455 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+              className="p-1.5 sm:p-2 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
               title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
             >
@@ -356,14 +557,14 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
             {/* Theme Toggle */}
             <button 
               onClick={toggleDarkMode}
-              className="p-1.5 text-zinc-500 dark:text-zinc-450 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+              className="p-1.5 sm:p-2 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
               title="Toggle Theme"
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
             </button>
 
             {/* Notification Bell */}
-            <button className="relative p-1.5 text-zinc-500 dark:text-zinc-450 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">
+            <button className="relative p-1.5 sm:p-2 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">
               <Bell className="w-4 h-4" />
               <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-red-600 text-white text-[8px] font-black flex items-center justify-center rounded-full">
                 3
@@ -371,7 +572,7 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
             </button>
 
             {/* Profile Info */}
-            <div className="flex items-center gap-2 border-l border-zinc-200 dark:border-zinc-850 pl-3">
+            <div className="flex items-center gap-2 border-l border-zinc-200 dark:border-zinc-800 pl-2 sm:pl-3">
               <div className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shadow-sm border border-zinc-200 dark:border-zinc-700">
                 AK
               </div>
@@ -455,6 +656,52 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
 
         {/* Main page content container */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 md:pb-8 overflow-y-auto print:p-0 print:overflow-visible">
+          {/* Expiry Warning Notice Banner */}
+          {licenseStatus?.warningNotice && !licenseStatus?.isExpired && (
+            <div className="mb-6 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs print:hidden">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                <span>{licenseStatus.warningNotice}</span>
+              </div>
+              <Link href="/license" className="underline font-bold hover:text-amber-950 dark:hover:text-white whitespace-nowrap">
+                Renew / Enter License Key →
+              </Link>
+            </div>
+          )}
+
+          {/* License Expired Lockout Modal (Blocks usage if expired except on /license page) */}
+          {licenseStatus?.isExpired && pathname !== '/license' && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 backdrop-blur-md p-4 print:hidden">
+              <div className="bg-white dark:bg-zinc-900 border-2 border-red-500/40 rounded-2xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl animate-scale-up">
+                <div className="w-14 h-14 bg-red-500/10 text-red-600 rounded-full flex items-center justify-center mx-auto">
+                  <AlertTriangle className="w-7 h-7" />
+                </div>
+                <h2 className="text-xl font-bold text-zinc-900 dark:text-white font-heading">
+                  Software License Expired
+                </h2>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                  Your 10-day trial or subscription for <strong>{licenseStatus.clientName}</strong> has expired. Please enter a valid license key or contact developer to continue using the ERP software.
+                </p>
+                <div className="pt-2 flex flex-col gap-2.5">
+                  <Link
+                    href="/license"
+                    className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-xs"
+                  >
+                    <Key className="w-4 h-4" /> Enter License Key
+                  </Link>
+                  <a
+                    href={`https://wa.me/917301232069?text=${encodeURIComponent(`Namaskar, mera Dairy ERP license expire ho gaya hai. Client: ${licenseStatus.clientName}, Machine: ${licenseStatus.instanceId}. Mujhe renewal key chahiye.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-xs"
+                  >
+                    <MessageSquare className="w-4 h-4" /> Contact Developer (+91 7301232069)
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
           {children}
         </main>
       </div>
@@ -504,7 +751,13 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3">
+              <Link href="/sales" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
+                <div className="w-9 h-9 bg-teal-500/10 rounded-lg flex items-center justify-center text-teal-600 mb-2">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Sales & POS</span>
+              </Link>
               <Link href="/invoices" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
                 <div className="w-9 h-9 bg-purple-500/10 rounded-lg flex items-center justify-center text-purple-600 mb-2">
                   <FileSpreadsheet className="w-5 h-5" />
@@ -529,11 +782,11 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Reports</span>
               </Link>
-              <Link href="/reports" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
-                <div className="w-9 h-9 bg-orange-500/10 rounded-lg flex items-center justify-center text-orange-600 mb-2">
-                  <PieChart className="w-5 h-5" />
+              <Link href="/license" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
+                <div className="w-9 h-9 bg-amber-500/10 rounded-lg flex items-center justify-center text-amber-600 mb-2">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Analytics</span>
+                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">License</span>
               </Link>
               <Link href="/settings" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300">
                 <div className="w-9 h-9 bg-zinc-550/10 rounded-lg flex items-center justify-center text-zinc-600 mb-2">
@@ -541,12 +794,275 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Settings</span>
               </Link>
-              <Link href="/support" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300 col-span-3">
-                <div className="w-9 h-9 bg-amber-500/10 rounded-lg flex items-center justify-center text-amber-600 mb-2">
+              <Link href="/support" onClick={() => setShowMoreSheet(false)} className="flex flex-col items-center text-center p-3 rounded-xl bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300 col-span-2">
+                <div className="w-9 h-9 bg-indigo-500/10 rounded-lg flex items-center justify-center text-indigo-600 mb-2">
                   <HelpCircle className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Support & Help Desk</span>
+                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">Support & Help</span>
               </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Universal Search / Command Palette Modal */}
+      {showSearchModal && (
+        <div 
+          className="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-16 px-3 sm:px-4 bg-zinc-950/70 backdrop-blur-sm print:hidden"
+          onClick={() => setShowSearchModal(false)}
+        >
+          <div 
+            className="w-full max-w-2xl bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[80vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Search Input Header */}
+            <div className="flex items-center px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800 gap-3 bg-zinc-50/50 dark:bg-zinc-900/50">
+              <Search className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search customer name, ID, phone, ledger, milk, bills..."
+                className="w-full bg-transparent text-sm sm:text-base font-medium text-zinc-900 dark:text-white placeholder-zinc-400 outline-none"
+              />
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery('')}
+                  className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <button 
+                onClick={() => setShowSearchModal(false)}
+                className="p-1 sm:px-2 sm:py-0.5 text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1 font-mono"
+              >
+                <X className="w-4 h-4 sm:hidden" />
+                <span className="hidden sm:inline">ESC</span>
+              </button>
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1.5 px-4 py-2 bg-zinc-50 dark:bg-zinc-900/80 border-b border-zinc-100 dark:border-zinc-800/80 overflow-x-auto scrollbar-hide text-xs">
+              <button
+                onClick={() => setSearchCategory('all')}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors flex-shrink-0 ${
+                  searchCategory === 'all' 
+                    ? 'bg-blue-600 text-white shadow-xs' 
+                    : 'text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+                }`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setSearchCategory('customers')}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1.5 flex-shrink-0 ${
+                  searchCategory === 'customers' 
+                    ? 'bg-blue-600 text-white shadow-xs' 
+                    : 'text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" /> Customers ({filteredCustomers.length})
+              </button>
+              <button
+                onClick={() => setSearchCategory('pages')}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1.5 flex-shrink-0 ${
+                  searchCategory === 'pages' 
+                    ? 'bg-blue-600 text-white shadow-xs' 
+                    : 'text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" /> Pages ({filteredPages.length})
+              </button>
+              <button
+                onClick={() => setSearchCategory('actions')}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1.5 flex-shrink-0 ${
+                  searchCategory === 'actions' 
+                    ? 'bg-blue-600 text-white shadow-xs' 
+                    : 'text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Actions ({filteredActions.length})
+              </button>
+            </div>
+
+            {/* Results Scrollable Area */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-4 max-h-[60vh]">
+              {isLoadingCustomers && (
+                <div className="py-8 flex flex-col items-center justify-center gap-2 text-zinc-400">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                  <p className="text-xs">Loading live customer database...</p>
+                </div>
+              )}
+
+              {/* No results state */}
+              {!isLoadingCustomers && totalResults === 0 && (
+                <div className="py-10 text-center text-zinc-400 dark:text-zinc-500 space-y-2">
+                  <Search className="w-8 h-8 mx-auto text-zinc-300 dark:text-zinc-700" />
+                  <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">No results found for &quot;{searchQuery}&quot;</p>
+                  <p className="text-xs">Try searching by customer name, mobile number, ID, or module keyword.</p>
+                </div>
+              )}
+
+              {/* 1. CUSTOMERS SECTION */}
+              {!isLoadingCustomers && (searchCategory === 'all' || searchCategory === 'customers') && filteredCustomers.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between px-2 text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                    <span>Customers ({filteredCustomers.length})</span>
+                    {!query && <span className="text-[9px] lowercase font-normal">Recent / Suggested</span>}
+                  </div>
+                  <div className="space-y-1">
+                    {filteredCustomers.map((c) => (
+                      <div
+                        key={c._id}
+                        onClick={() => {
+                          setShowSearchModal(false);
+                          router.push(`/ledger?customerId=${c._id}`);
+                        }}
+                        className="group flex items-center justify-between p-2.5 rounded-xl hover:bg-blue-50/80 dark:hover:bg-zinc-800/80 border border-transparent hover:border-blue-200 dark:hover:border-zinc-700 transition-all cursor-pointer select-none"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs">
+                            {c.name?.charAt(0)?.toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">{c.name}</p>
+                              <span className="text-[10px] font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded flex-shrink-0">
+                                {c.customerId}
+                              </span>
+                            </div>
+                            <p className="text-xs text-zinc-400 truncate mt-0.5">
+                              {c.mobile} {c.address ? `• ${c.address}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
+                          <div className="text-right hidden sm:block">
+                            <p className={`text-xs font-bold ${c.outstandingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                              ₹{c.outstandingBalance?.toLocaleString('en-IN')}
+                            </p>
+                            <p className="text-[9px] text-zinc-400">balance</p>
+                          </div>
+                          <a
+                            href={generateWhatsAppLink(c.mobile, c.name, c.outstandingBalance)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1.5 rounded-lg bg-green-50 hover:bg-green-100 dark:bg-green-950/30 text-green-600 dark:text-green-400 transition"
+                            title="Send WhatsApp Reminder"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                          </a>
+                          <button
+                            onClick={() => {
+                              setShowSearchModal(false);
+                              router.push(`/milk?customerId=${c._id}&tab=individual`);
+                            }}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1 shadow-xs"
+                            title="Record Milk Entry for this customer"
+                          >
+                            <Milk className="w-3.5 h-3.5" />
+                            <span>Milk Entry</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowSearchModal(false);
+                              router.push(`/ledger?customerId=${c._id}`);
+                            }}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+                          >
+                            Ledger
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. PAGES / MODULES SECTION */}
+              {!isLoadingCustomers && (searchCategory === 'all' || searchCategory === 'pages') && filteredPages.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between px-2 text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                    <span>Pages & Modules ({filteredPages.length})</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {filteredPages.map((page) => {
+                      const Icon = page.icon;
+                      return (
+                        <div
+                          key={page.name}
+                          onClick={() => {
+                            setShowSearchModal(false);
+                            router.push(page.path);
+                          }}
+                          className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-100 dark:border-zinc-800/60 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-zinc-900 dark:text-white truncate">{page.name}</p>
+                              <p className="text-[10px] text-zinc-400 truncate">{page.category}</p>
+                            </div>
+                          </div>
+                          <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:translate-x-0.5 transition-transform flex-shrink-0" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. QUICK ACTIONS SECTION */}
+              {!isLoadingCustomers && (searchCategory === 'all' || searchCategory === 'actions') && filteredActions.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between px-2 text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                    <span>Quick Actions ({filteredActions.length})</span>
+                  </div>
+                  <div className="space-y-1">
+                    {filteredActions.map((action) => {
+                      const Icon = action.icon;
+                      return (
+                        <div
+                          key={action.name}
+                          onClick={action.action}
+                          className="flex items-center justify-between p-2.5 rounded-xl hover:bg-blue-50 dark:hover:bg-zinc-800 border border-transparent hover:border-blue-200 dark:hover:border-zinc-700 transition-all cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-zinc-900 dark:text-white truncate">{action.name}</p>
+                              <p className="text-[10px] text-zinc-400 truncate">{action.desc}</p>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 group-hover:underline flex-shrink-0">
+                            Open →
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer Bar */}
+            <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/90 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="flex items-center gap-2">
+                <span>Tip: Press <kbd className="font-mono bg-zinc-200 dark:bg-zinc-800 px-1 py-0.5 rounded text-[9px] text-zinc-600 dark:text-zinc-300">Ctrl+K</kbd> anywhere</span>
+              </div>
+              <button 
+                onClick={() => setShowSearchModal(false)}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

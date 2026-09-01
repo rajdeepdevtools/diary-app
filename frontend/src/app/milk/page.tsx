@@ -1,7 +1,8 @@
 'use client';
 // cspell:ignore indiv Indiv
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Navigation } from '../../components/Navigation';
 import { getCustomers } from '../../services/customer.service';
 import { bulkMilkEntry, createMilkEntry, getMilkEntries } from '../../services/milk.service';
@@ -12,7 +13,8 @@ import { PrintHeader } from '../../components/PrintHeader';
 import { Card, Button, Input, Badge, TableContainer, TableHeader, TableBody, TableRow, TableHeaderCell, TableCell } from '../../components/ui';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-export default function MilkCollectionPage() {
+function MilkCollectionContent() {
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<'bulk' | 'individual' | 'history'>('bulk');
   const [customers, setCustomers] = useState<any[]>([]);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -50,6 +52,18 @@ export default function MilkCollectionPage() {
       })
       .catch((err) => console.error(err));
   }, []);
+
+  // Handle URL query params (e.g. ?customerId=...&tab=individual)
+  useEffect(() => {
+    const urlCustId = searchParams.get('customerId');
+    const urlTab = searchParams.get('tab');
+    if (urlTab === 'individual' || urlCustId) {
+      setActiveTab('individual');
+    }
+    if (urlCustId && customers.length > 0) {
+      handleCustomerSelect(urlCustId);
+    }
+  }, [searchParams, customers]);
 
   // Load history list when tab changes
   useEffect(() => {
@@ -138,8 +152,7 @@ export default function MilkCollectionPage() {
   };
 
   return (
-    <Navigation>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Milk Collection Workspace</h1>
@@ -236,7 +249,7 @@ export default function MilkCollectionPage() {
                 <TableBody>
                   {customers.map((c) => {
                     const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
-                    const amount = Number((Number(entry.quantity || 0) * Number(entry.rate || 0)).toFixed(2));
+                    const amount = Math.floor(Number(entry.quantity || 0) * Number(entry.rate || 0));
 
                     return (
                       <TableRow key={c._id}>
@@ -288,7 +301,7 @@ export default function MilkCollectionPage() {
             <div className="md:hidden space-y-3.5 print:hidden">
               {customers.map((c) => {
                 const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
-                const amount = Number((Number(entry.quantity || 0) * Number(entry.rate || 0)).toFixed(2));
+                const amount = Math.floor(Number(entry.quantity || 0) * Number(entry.rate || 0));
 
                 return (
                   <Card key={c._id} className="p-4 space-y-3.5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all select-none">
@@ -438,7 +451,7 @@ export default function MilkCollectionPage() {
                       <TableCell className="font-mono">{h.quantity} L</TableCell>
                       <TableCell className="font-mono">₹{h.rate}/L</TableCell>
                       <TableCell className="text-right font-bold text-zinc-900 dark:text-white font-mono">
-                        ₹{h.amount.toLocaleString('en-IN')}
+                        ₹{Math.floor(h.amount).toLocaleString('en-IN')}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -459,7 +472,7 @@ export default function MilkCollectionPage() {
                       </div>
                     </div>
                     <span className="text-xs font-bold text-zinc-850 dark:text-zinc-150 font-mono">
-                      ₹{h.amount.toLocaleString('en-IN')}
+                      ₹{Math.floor(h.amount).toLocaleString('en-IN')}
                     </span>
                   </div>
 
@@ -473,7 +486,16 @@ export default function MilkCollectionPage() {
             </div>
           </div>
         )}
-      </div>
+    </div>
+  );
+}
+
+export default function MilkCollectionPage() {
+  return (
+    <Navigation>
+      <Suspense fallback={<div className="p-8 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div></div>}>
+        <MilkCollectionContent />
+      </Suspense>
     </Navigation>
   );
 }
