@@ -14,12 +14,20 @@ const robotoMono = Roboto_Mono({
   display: 'swap',
 });
 
-export const metadata = {
+import type { Metadata, Viewport } from 'next';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: '#2563eb',
+};
+
+export const metadata: Metadata = {
   title: 'Anupriya Dairy ERP',
   description: 'Premium Dairy Management & CRM Software',
   manifest: '/manifest.json',
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
-  themeColor: '#2563eb',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
