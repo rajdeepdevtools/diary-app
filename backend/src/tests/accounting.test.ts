@@ -1,3 +1,6 @@
+// cspell:ignore Khata khata
+import { describe, test, expect } from '@jest/globals';
+
 describe('Digital Dairy Accounting Calculations', () => {
   
   test('Formula 1: Milk Entry Amount (Quantity x Rate)', () => {
@@ -37,5 +40,19 @@ describe('Digital Dairy Accounting Calculations', () => {
     
     expect(totalExpenses).toBe(2300);
     expect(netProfit).toBe(7700);
+  });
+
+  test('Formula 4: Initial Customer Opening Balance + Multiple Milk Entries (Cow + Buffalo)', () => {
+    const initialOpeningBalance = 3500; // Past records balance
+    const cowMilkEntry = Math.floor(5.5 * 45); // 5.5L @ ₹45 = ₹247
+    const buffaloMilkEntry = Math.floor(4 * 65); // 4L @ ₹65 = ₹260
+    const feedKhataPurchase = 1450; // Cattle feed bag on credit khata
+    const paymentMade = 2000; // Paid to farmer
+
+    const totalMilk = cowMilkEntry + buffaloMilkEntry;
+    expect(totalMilk).toBe(507); // ₹247 + ₹260 = ₹507
+
+    const finalLedgerBalance = initialOpeningBalance + totalMilk - feedKhataPurchase - paymentMade;
+    expect(finalLedgerBalance).toBe(557); // 3500 + 507 - 1450 - 2000 = 557
   });
 });

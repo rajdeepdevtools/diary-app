@@ -11,6 +11,7 @@ export interface ICustomer extends Document {
   buffaloRate: number;
   joiningDate: Date;
   status: 'Active' | 'Inactive';
+  openingBalance: number;
   outstandingBalance: number;
   isDeleted: boolean;
   notes?: string;
@@ -28,6 +29,7 @@ const customerSchema = new Schema<ICustomer>(
     buffaloRate: { type: Number, required: true, default: 0 },
     joiningDate: { type: Date, default: Date.now },
     status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    openingBalance: { type: Number, default: 0 },
     outstandingBalance: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false },
     notes: { type: String },

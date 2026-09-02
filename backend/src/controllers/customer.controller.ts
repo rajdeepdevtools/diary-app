@@ -13,7 +13,8 @@ import { AuditLog } from '../models/AuditLog';
 export const calculateCustomerRealBalances = async (customerIds: any[]): Promise<Map<string, number>> => {
   if (!customerIds.length) return new Map();
 
-  const [milkTotals, saleTotals, paymentTotals] = await Promise.all([
+  const [customers, milkTotals, saleTotals, paymentTotals] = await Promise.all([
+    Customer.find({ _id: { $in: customerIds } }).select('_id openingBalance').lean(),
     MilkEntry.aggregate([
       { $match: { customerId: { $in: customerIds }, isDeleted: false } },
       { $group: { _id: '$customerId', total: { $sum: '$amount' } } }
@@ -28,6 +29,7 @@ export const calculateCustomerRealBalances = async (customerIds: any[]): Promise
     ])
   ]);
 
+  const openBalMap = new Map(customers.map(c => [c._id.toString(), c.openingBalance || 0]));
   const milkMap = new Map(milkTotals.map(m => [m._id.toString(), m.total || 0]));
   const saleMap = new Map(saleTotals.map(s => [s._id.toString(), s.total || 0]));
   const payMap = new Map(paymentTotals.map(p => [p._id.toString(), p.total || 0]));
@@ -36,10 +38,11 @@ export const calculateCustomerRealBalances = async (customerIds: any[]): Promise
 
   for (const cId of customerIds) {
     const idStr = cId.toString();
+    const openBal = openBalMap.get(idStr) || 0;
     const milk = milkMap.get(idStr) || 0;
     const sales = saleMap.get(idStr) || 0;
     const payments = payMap.get(idStr) || 0;
-    const realBalance = Math.floor(milk - sales - payments);
+    const realBalance = Math.floor(openBal + milk - sales - payments);
     balanceMap.set(idStr, realBalance);
   }
 
@@ -138,10 +141,11 @@ export const getCustomerById = async (req: AuthenticatedRequest, res: Response, 
 
 export const createCustomer = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
-    const { name, mobile, address, email, milkType, cowRate, buffaloRate, notes } = req.body;
+    const { name, mobile, address, email, milkType, cowRate, buffaloRate, openingBalance, notes } = req.body;
     
     const count = await Customer.countDocuments();
     const customerId = `CUST-${(count + 1).toString().padStart(4, '0')}`;
+    const initialOpening = Number(openingBalance) || 0;
 
     const newCustomer = new Customer({
       customerId,
@@ -152,6 +156,8 @@ export const createCustomer = async (req: AuthenticatedRequest, res: Response, n
       milkType,
       cowRate: cowRate || 0,
       buffaloRate: buffaloRate || 0,
+      openingBalance: initialOpening,
+      outstandingBalance: initialOpening,
       notes
     });
 
@@ -162,7 +168,7 @@ export const createCustomer = async (req: AuthenticatedRequest, res: Response, n
       action: 'Customer Created',
       entity: 'Customer',
       entityId: newCustomer._id.toString(),
-      details: `Created customer ${name} (${customerId})`
+      details: `Created customer ${name} (${customerId}) with Opening Balance: ₹${initialOpening}`
     });
 
     res.status(201).json({ success: true, data: newCustomer, message: 'Customer created successfully' });
@@ -173,7 +179,7 @@ export const createCustomer = async (req: AuthenticatedRequest, res: Response, n
 
 export const updateCustomer = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
-    const { name, mobile, address, email, milkType, cowRate, buffaloRate, status, notes } = req.body;
+    const { name, mobile, address, email, milkType, cowRate, buffaloRate, status, openingBalance, notes } = req.body;
     const customer = await Customer.findOne({ _id: req.params.id, isDeleted: false });
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
@@ -184,7 +190,8 @@ export const updateCustomer = async (req: AuthenticatedRequest, res: Response, n
       mobile: customer.mobile,
       cowRate: customer.cowRate,
       buffaloRate: customer.buffaloRate,
-      status: customer.status
+      status: customer.status,
+      openingBalance: customer.openingBalance
     });
 
     customer.name = name ?? customer.name;
@@ -195,6 +202,9 @@ export const updateCustomer = async (req: AuthenticatedRequest, res: Response, n
     customer.cowRate = cowRate ?? customer.cowRate;
     customer.buffaloRate = buffaloRate ?? customer.buffaloRate;
     customer.status = status ?? customer.status;
+    if (openingBalance !== undefined) {
+      customer.openingBalance = Number(openingBalance) || 0;
+    }
     customer.notes = notes ?? customer.notes;
 
     await customer.save();
@@ -298,7 +308,12 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
 
-    const openingBalance = Math.floor((priorMilk[0]?.total || 0) - (priorSales[0]?.total || 0) - (priorPayments[0]?.total || 0));
+    const openingBalance = Math.floor(
+      (customer.openingBalance || 0) +
+      (priorMilk[0]?.total || 0) -
+      (priorSales[0]?.total || 0) -
+      (priorPayments[0]?.total || 0)
+    );
 
     const milkEntries = await MilkEntry.find({
       customerId: customer._id,

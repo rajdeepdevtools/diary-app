@@ -7,11 +7,22 @@ import { Navigation } from '../../components/Navigation';
 import { getCustomers } from '../../services/customer.service';
 import { bulkMilkEntry, createMilkEntry, getMilkEntries } from '../../services/milk.service';
 import { getDashboardTrends } from '../../services/dashboard.service';
-import { Save, PlusCircle, History, Sparkles, Printer, Calendar } from 'lucide-react';
+import { Save, PlusCircle, History, Sparkles, Printer, Calendar, Plus, Trash2 } from 'lucide-react';
 import useSWR from 'swr';
 import { PrintHeader } from '../../components/PrintHeader';
 import { Card, Button, Input, Badge, TableContainer, TableHeader, TableBody, TableRow, TableHeaderCell, TableCell } from '../../components/ui';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+
+interface BulkRow {
+  rowId: string;
+  customerId: string;
+  customerName: string;
+  customerCode: string;
+  milkType: 'Cow' | 'Buffalo';
+  quantity: string;
+  rate: string;
+  isExtra?: boolean;
+}
 
 function MilkCollectionContent() {
   const searchParams = useSearchParams();
@@ -19,7 +30,7 @@ function MilkCollectionContent() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
-  const [entries, setEntries] = useState<any>({}); // customerId -> { quantity, milkType, rate }
+  const [bulkRows, setBulkRows] = useState<BulkRow[]>([]);
   
   // Individual entry state
   const [indivData, setIndivData] = useState({
@@ -40,15 +51,51 @@ function MilkCollectionContent() {
     getCustomers({ status: 'Active' })
       .then((res) => {
         setCustomers(res.data);
-        const initialEntries: any = {};
+        const rows: BulkRow[] = [];
         res.data.forEach((c: any) => {
-          initialEntries[c._id] = {
-            quantity: '',
-            milkType: c.milkType === 'Both' ? 'Cow' : c.milkType,
-            rate: c.milkType === 'Buffalo' ? c.buffaloRate : c.cowRate
-          };
+          if (c.milkType === 'Both') {
+            // 2 entries automatically: 1 Cow & 1 Buffalo
+            rows.push({
+              rowId: `${c._id}-cow`,
+              customerId: c._id,
+              customerName: c.name,
+              customerCode: c.customerId,
+              milkType: 'Cow',
+              quantity: '',
+              rate: c.cowRate ? c.cowRate.toString() : ''
+            });
+            rows.push({
+              rowId: `${c._id}-buffalo`,
+              customerId: c._id,
+              customerName: c.name,
+              customerCode: c.customerId,
+              milkType: 'Buffalo',
+              quantity: '',
+              rate: c.buffaloRate ? c.buffaloRate.toString() : ''
+            });
+          } else if (c.milkType === 'Buffalo') {
+            rows.push({
+              rowId: `${c._id}-buffalo`,
+              customerId: c._id,
+              customerName: c.name,
+              customerCode: c.customerId,
+              milkType: 'Buffalo',
+              quantity: '',
+              rate: c.buffaloRate ? c.buffaloRate.toString() : ''
+            });
+          } else {
+            rows.push({
+              rowId: `${c._id}-cow`,
+              customerId: c._id,
+              customerName: c.name,
+              customerCode: c.customerId,
+              milkType: 'Cow',
+              quantity: '',
+              rate: c.cowRate ? c.cowRate.toString() : ''
+            });
+          }
         });
-        setEntries(initialEntries);
+        setBulkRows(rows);
       })
       .catch((err) => console.error(err));
   }, []);
@@ -74,26 +121,59 @@ function MilkCollectionContent() {
     }
   }, [activeTab]);
 
-  const handleInputChange = (customerId: string, field: string, value: any) => {
-    setEntries((prev: any) => ({
-      ...prev,
-      [customerId]: {
-        ...prev[customerId],
-        [field]: value
-      }
-    }));
+  const handleRowChange = (rowId: string, field: 'milkType' | 'quantity' | 'rate', value: any) => {
+    setBulkRows((prev) =>
+      prev.map((r) => {
+        if (r.rowId !== rowId) return r;
+        const updated = { ...r, [field]: value };
+        if (field === 'milkType') {
+          const c = customers.find((cust) => cust._id === r.customerId);
+          if (c) {
+            updated.rate = value === 'Buffalo' ? (c.buffaloRate?.toString() || '') : (c.cowRate?.toString() || '');
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleAddExtraEntry = (customerId: string) => {
+    const customer = customers.find((c) => c._id === customerId);
+    if (!customer) return;
+    const newRow: BulkRow = {
+      rowId: `${customerId}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      customerId: customer._id,
+      customerName: customer.name,
+      customerCode: customer.customerId,
+      milkType: customer.milkType === 'Buffalo' ? 'Buffalo' : 'Cow',
+      quantity: '',
+      rate: customer.milkType === 'Buffalo' ? (customer.buffaloRate?.toString() || '') : (customer.cowRate?.toString() || ''),
+      isExtra: true
+    };
+    const lastIndex = bulkRows.map((r) => r.customerId).lastIndexOf(customerId);
+    if (lastIndex !== -1) {
+      const updated = [...bulkRows];
+      updated.splice(lastIndex + 1, 0, newRow);
+      setBulkRows(updated);
+    } else {
+      setBulkRows([...bulkRows, newRow]);
+    }
+  };
+
+  const handleRemoveRow = (rowId: string) => {
+    setBulkRows((prev) => prev.filter((r) => r.rowId !== rowId));
   };
 
   const handleSaveAll = async () => {
     try {
-      const payload = Object.keys(entries)
-        .map((id) => ({
-          customerId: id,
-          quantity: Number(entries[id].quantity),
-          milkType: entries[id].milkType,
-          rate: Number(entries[id].rate)
-        }))
-        .filter((entry) => entry.quantity > 0);
+      const payload = bulkRows
+        .filter((r) => Number(r.quantity) > 0)
+        .map((r) => ({
+          customerId: r.customerId,
+          quantity: Number(r.quantity),
+          milkType: r.milkType,
+          rate: Number(r.rate)
+        }));
 
       if (payload.length === 0) {
         alert('Please enter quantity for at least one customer.');
@@ -101,14 +181,10 @@ function MilkCollectionContent() {
       }
 
       await bulkMilkEntry({ entries: payload, date, shift });
-      alert('🎉 Bulk Milk Entries Saved Successfully!');
+      alert(`🎉 Successfully recorded ${payload.length} milk entries!`);
       refreshTrends();
-      // Clear entries
-      const cleared: any = {};
-      Object.keys(entries).forEach(key => {
-        cleared[key] = { ...entries[key], quantity: '' };
-      });
-      setEntries(cleared);
+      // Clear quantities
+      setBulkRows((prev) => prev.map((r) => ({ ...r, quantity: '' })));
     } catch (err: any) {
       alert(err.response?.data?.message || 'Error saving milk entries');
     }
@@ -244,22 +320,31 @@ function MilkCollectionContent() {
                     <TableHeaderCell>Qty (Litres)</TableHeaderCell>
                     <TableHeaderCell>Rate (₹)</TableHeaderCell>
                     <TableHeaderCell className="text-right">Total (₹)</TableHeaderCell>
+                    <TableHeaderCell className="text-right print:hidden">Add Entry</TableHeaderCell>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {customers.map((c) => {
-                    const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
-                    const amount = Math.floor(Number(entry.quantity || 0) * Number(entry.rate || 0));
+                  {bulkRows.map((r) => {
+                    const amount = Math.floor(Number(r.quantity || 0) * Number(r.rate || 0));
 
                     return (
-                      <TableRow key={c._id}>
-                        <TableCell className="font-mono text-xs font-semibold">{c.customerId}</TableCell>
-                        <TableCell className="font-semibold text-zinc-900 dark:text-zinc-150">{c.name}</TableCell>
+                      <TableRow key={r.rowId}>
+                        <TableCell className="font-mono text-xs font-semibold">{r.customerCode}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-zinc-900 dark:text-zinc-150">{r.customerName}</span>
+                            {r.isExtra && (
+                              <Badge variant="warning" className="text-[10px] py-0 px-1.5 font-normal">
+                                +2nd Entry
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>
                           <select
-                            value={entry.milkType}
-                            onChange={(e) => handleInputChange(c._id, 'milkType', e.target.value)}
-                            className="border border-zinc-200 dark:border-zinc-800 rounded-lg p-1 text-sm bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            value={r.milkType}
+                            onChange={(e) => handleRowChange(r.rowId, 'milkType', e.target.value)}
+                            className="border border-zinc-200 dark:border-zinc-800 rounded-lg p-1 text-sm bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
                           >
                             <option value="Cow">Cow</option>
                             <option value="Buffalo">Buffalo</option>
@@ -269,21 +354,43 @@ function MilkCollectionContent() {
                           <input 
                             type="number" 
                             placeholder="0.0" 
-                            value={entry.quantity}
-                            onChange={(e) => handleInputChange(c._id, 'quantity', e.target.value)}
-                            className="w-24 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                            value={r.quantity}
+                            onChange={(e) => handleRowChange(r.rowId, 'quantity', e.target.value)}
+                            className="w-24 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono font-medium"
                           />
                         </TableCell>
                         <TableCell>
                           <input 
                             type="number" 
-                            value={entry.rate}
-                            onChange={(e) => handleInputChange(c._id, 'rate', e.target.value)}
-                            className="w-20 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                            value={r.rate}
+                            onChange={(e) => handleRowChange(r.rowId, 'rate', e.target.value)}
+                            className="w-20 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-sm text-center bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono font-medium"
                           />
                         </TableCell>
                         <TableCell className="text-right font-bold text-zinc-900 dark:text-zinc-100 font-mono">
                           ₹{amount.toLocaleString('en-IN')}
+                        </TableCell>
+                        <TableCell className="text-right space-x-1 print:hidden">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handleAddExtraEntry(r.customerId)}
+                            title="Add another milk entry for this customer"
+                            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-zinc-800 text-xs gap-1 px-2 py-1"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> Entry
+                          </Button>
+                          {r.isExtra && (
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleRemoveRow(r.rowId)}
+                              title="Remove extra row"
+                              className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-zinc-800 p-1"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -299,28 +406,46 @@ function MilkCollectionContent() {
 
             {/* Mobile Sheet Layout */}
             <div className="md:hidden space-y-3.5 print:hidden">
-              {customers.map((c) => {
-                const entry = entries[c._id] || { quantity: 0, rate: 0, milkType: 'Cow' };
-                const amount = Math.floor(Number(entry.quantity || 0) * Number(entry.rate || 0));
+              {bulkRows.map((r) => {
+                const amount = Math.floor(Number(r.quantity || 0) * Number(r.rate || 0));
 
                 return (
-                  <Card key={c._id} className="p-4 space-y-3.5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all select-none">
+                  <Card key={r.rowId} className="p-4 space-y-3.5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all select-none">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h4 className="text-sm font-bold text-zinc-905 dark:text-white leading-none">{c.name}</h4>
-                        <p className="text-[10px] text-zinc-400 font-mono mt-1">{c.customerId}</p>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-zinc-905 dark:text-white leading-none">{r.customerName}</h4>
+                          {r.isExtra && (
+                            <Badge variant="warning" className="text-[9px] py-0 px-1 font-normal">
+                              +2nd Entry
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-zinc-400 font-mono mt-1">{r.customerCode}</p>
                       </div>
-                      <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 font-mono">
-                        ₹{amount.toLocaleString('en-IN')}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 font-mono">
+                          ₹{amount.toLocaleString('en-IN')}
+                        </span>
+                        {r.isExtra && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRow(r.rowId)}
+                            className="text-red-500 hover:text-red-700 p-1 rounded"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5 items-end">
                       <div>
                         <label className="block text-[9px] font-bold text-zinc-450 dark:text-zinc-500 uppercase tracking-wider mb-1">Type</label>
                         <select
-                          value={entry.milkType}
-                          onChange={(e) => handleInputChange(c._id, 'milkType', e.target.value)}
+                          value={r.milkType}
+                          onChange={(e) => handleRowChange(r.rowId, 'milkType', e.target.value)}
                           className="w-full border border-zinc-250 dark:border-zinc-800 rounded-lg p-1.5 text-xs bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-250 focus:outline-none"
                         >
                           <option value="Cow">Cow</option>
@@ -332,8 +457,8 @@ function MilkCollectionContent() {
                         <input 
                           type="number" 
                           placeholder="0.0" 
-                          value={entry.quantity}
-                          onChange={(e) => handleInputChange(c._id, 'quantity', e.target.value)}
+                          value={r.quantity}
+                          onChange={(e) => handleRowChange(r.rowId, 'quantity', e.target.value)}
                           className="w-full border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-zinc-950 focus:outline-none text-zinc-800 dark:text-white font-mono"
                         />
                       </div>
@@ -341,11 +466,21 @@ function MilkCollectionContent() {
                         <label className="block text-[9px] font-bold text-zinc-450 dark:text-zinc-500 uppercase tracking-wider mb-1">Rate (₹)</label>
                         <input 
                           type="number" 
-                          value={entry.rate}
-                          onChange={(e) => handleInputChange(c._id, 'rate', e.target.value)}
+                          value={r.rate}
+                          onChange={(e) => handleRowChange(r.rowId, 'rate', e.target.value)}
                           className="w-full border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-zinc-950 focus:outline-none text-zinc-800 dark:text-white font-mono"
                         />
                       </div>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleAddExtraEntry(r.customerId)}
+                        className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                      >
+                        <Plus className="h-3 w-3" /> Add 2nd Entry
+                      </button>
                     </div>
                   </Card>
                 );

@@ -25,7 +25,8 @@ export default function CustomersPage() {
     address: '',
     milkType: 'Cow',
     cowRate: '',
-    buffaloRate: ''
+    buffaloRate: '',
+    openingBalance: ''
   });
 
   // Close dropdown when clicking outside
@@ -78,7 +79,8 @@ export default function CustomersPage() {
       await createCustomer({
         ...formData,
         cowRate: Number(formData.cowRate) || 0,
-        buffaloRate: Number(formData.buffaloRate) || 0
+        buffaloRate: Number(formData.buffaloRate) || 0,
+        openingBalance: Number(formData.openingBalance) || 0
       });
       setShowAddModal(false);
       resetForm();
@@ -102,7 +104,8 @@ export default function CustomersPage() {
       await updateCustomer(selectedCustomer._id, {
         ...formData,
         cowRate: Number(formData.cowRate) || 0,
-        buffaloRate: Number(formData.buffaloRate) || 0
+        buffaloRate: Number(formData.buffaloRate) || 0,
+        openingBalance: Number(formData.openingBalance) || 0
       });
       setShowEditModal(false);
       resetForm();
@@ -130,7 +133,8 @@ export default function CustomersPage() {
       address: '',
       milkType: 'Cow',
       cowRate: '',
-      buffaloRate: ''
+      buffaloRate: '',
+      openingBalance: ''
     });
     setSelectedCustomer(null);
   };
@@ -143,7 +147,8 @@ export default function CustomersPage() {
       address: customer.address,
       milkType: customer.milkType,
       cowRate: customer.cowRate.toString(),
-      buffaloRate: customer.buffaloRate.toString()
+      buffaloRate: customer.buffaloRate.toString(),
+      openingBalance: (customer.openingBalance || 0).toString()
     });
     setShowEditModal(true);
   };
@@ -452,6 +457,14 @@ export default function CustomersPage() {
                   />
                 </div>
 
+                <Input 
+                  label="Opening Balance / Past Dues (₹)"
+                  type="number" 
+                  placeholder="e.g. 1500 (Leave 0 if fresh account)"
+                  value={formData.openingBalance}
+                  onChange={(e) => setFormData({...formData, openingBalance: e.target.value})}
+                />
+
                 <div className="pt-2">
                   <Button type="submit" className="w-full py-2.5">
                     Save Customer Profile
@@ -518,6 +531,14 @@ export default function CustomersPage() {
                   />
                 </div>
 
+                <Input 
+                  label="Opening Balance (₹)"
+                  type="number" 
+                  placeholder="0"
+                  value={formData.openingBalance}
+                  onChange={(e) => setFormData({...formData, openingBalance: e.target.value})}
+                />
+
                 <div className="pt-2">
                   <Button type="submit" className="w-full py-2.5">
                     Update Customer
@@ -577,6 +598,10 @@ export default function CustomersPage() {
                     <div className="flex justify-between">
                       <span className="text-zinc-500">Buffalo Rate:</span>
                       <span className="font-semibold text-zinc-900 dark:text-white font-mono">₹{selectedCustomer.buffaloRate}/L</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">Opening Balance:</span>
+                      <span className="font-semibold text-zinc-900 dark:text-white font-mono">₹{selectedCustomer.openingBalance || 0}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-zinc-500">Status:</span>

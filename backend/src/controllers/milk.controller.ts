@@ -13,24 +13,7 @@ export const createMilkEntry = async (req: AuthenticatedRequest, res: Response, 
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
 
-    const entryDate = new Date(date);
-    const startOfDay = new Date(entryDate.setHours(0, 0, 0, 0));
-    const endOfDay = new Date(entryDate.setHours(23, 59, 59, 999));
 
-    // Prevent duplicate entries for same customer, date, and shift
-    const duplicate = await MilkEntry.findOne({
-      customerId,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      shift,
-      isDeleted: false
-    });
-
-    if (duplicate) {
-      return res.status(409).json({ 
-        success: false, 
-        message: `Milk entry already exists for this customer in the ${shift} shift on this date.` 
-      });
-    }
 
     // Backend validates the calculation - store amount strictly as integer ignoring decimal fraction
     const amount = Math.floor(Number(quantity) * Number(rate));
@@ -79,28 +62,14 @@ export const bulkMilkEntry = async (req: AuthenticatedRequest, res: Response, ne
       return res.status(400).json({ success: false, message: 'Entries must be a valid array' });
     }
 
-    const entryDate = new Date(date);
-    const startOfDay = new Date(entryDate.setHours(0, 0, 0, 0));
-    const endOfDay = new Date(entryDate.setHours(23, 59, 59, 999));
-
     const savedEntries = [];
 
     for (const item of entries) {
       const { customerId, quantity, rate, milkType } = item;
-      if (!quantity || quantity <= 0) continue;
+      if (!quantity || Number(quantity) <= 0) continue;
 
       const customer = await Customer.findOne({ _id: customerId, isDeleted: false });
       if (!customer) continue;
-
-      // Check duplicate
-      const duplicate = await MilkEntry.findOne({
-        customerId,
-        date: { $gte: startOfDay, $lte: endOfDay },
-        shift,
-        isDeleted: false
-      });
-
-      if (duplicate) continue; // Skip to prevent accidental duplicate entries
 
       const amount = Math.floor(Number(quantity) * Number(rate));
 

@@ -8,6 +8,7 @@ export interface Customer {
   address?: string;
   defaultMilkType?: 'Cow' | 'Buffalo';
   defaultRate?: number;
+  openingBalance?: number;
   outstandingBalance?: number;
 }
 
