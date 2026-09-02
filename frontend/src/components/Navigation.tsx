@@ -200,7 +200,8 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
     { name: 'Customers Register', path: '/customers', icon: Users, category: 'Customers', desc: 'Manage client accounts, default rates and balances' },
     { name: 'Customer Ledger (Khata)', path: '/ledger', icon: BookOpen, category: 'Customers', desc: 'Financial audit statement and printable account ledger' },
     { name: 'Milk Entry & Collection', path: '/milk', icon: Milk, category: 'Milk Operations', desc: 'Daily morning & evening milk collection with FAT/SNF' },
-    { name: 'Payments & Receipts', path: '/payments', icon: CreditCard, category: 'Finance', desc: 'Record incoming and outgoing cash / online payments' },
+    { name: 'Payments Register', path: '/payments', icon: CreditCard, category: 'Finance', desc: 'Record incoming and outgoing cash / online payments' },
+    { name: 'Receipts & Vouchers', path: '/receipts', icon: FileText, category: 'Finance', desc: 'Print official payment vouchers and sales memos' },
     { name: 'Invoices & Billing', path: '/invoices', icon: FileSpreadsheet, category: 'Finance', desc: 'Create, audit and print customer monthly bills' },
     { name: 'Sales & Feed Billing', path: '/sales', icon: ShoppingBag, category: 'Finance', desc: 'Cattle feed & dairy product bills, POS sales register' },
     { name: 'Expenses Tracker', path: '/expenses', icon: TrendingUp, category: 'Finance', desc: 'Log cattle feed, operational dairy costs & maintenance' },
@@ -316,7 +317,7 @@ export const Navigation: React.FC<NavigationProps> = ({ children }) => {
         { name: 'Sales & Feed Billing', path: '/sales', icon: ShoppingBag },
         { name: 'Payments', path: '/payments', icon: CreditCard },
         { name: 'Invoices', path: '/invoices', icon: FileSpreadsheet },
-        { name: 'Receipts', path: '/payments', icon: FileText },
+        { name: 'Receipts', path: '/receipts', icon: FileText },
         { name: 'Expenses', path: '/expenses', icon: TrendingUp }
       ]
     },

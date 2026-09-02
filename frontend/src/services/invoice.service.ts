@@ -14,3 +14,8 @@ export const getInvoiceById = async (id: string) => {
   const response = await API.get(`/invoices/${id}`);
   return response.data;
 };
+
+export const deleteInvoice = async (id: string) => {
+  const response = await API.delete(`/invoices/${id}`);
+  return response.data;
+};

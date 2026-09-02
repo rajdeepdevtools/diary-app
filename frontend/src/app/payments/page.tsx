@@ -1,10 +1,11 @@
 'use client';
+// cspell:ignore Anurudh Khanjahanpur Manpur Anupriya
 
 import React, { useState, useEffect } from 'react';
 import { Navigation } from '../../components/Navigation';
 import { getCustomers } from '../../services/customer.service';
 import { createPayment, getPayments } from '../../services/payment.service';
-import { PlusCircle, X, Printer, Calendar } from 'lucide-react';
+import { PlusCircle, X, Printer, Search, CreditCard, MessageCircle, DollarSign, Calendar } from 'lucide-react';
 import { PrintHeader } from '../../components/PrintHeader';
 import { Card, Button, Input, Badge, TableContainer, TableHeader, TableBody, TableRow, TableHeaderCell, TableCell } from '../../components/ui';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -13,6 +14,10 @@ export default function PaymentsPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [search, setSearch] = useState('');
+  const [methodFilter, setMethodFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   
   const [formData, setFormData] = useState({
     customerId: '',
@@ -54,7 +59,7 @@ export default function PaymentsPage() {
     const payId = p.paymentId;
     const date = new Date(p.date).toLocaleDateString('en-GB');
     
-    const text = `Hello *${customerName}*,\n\nWe have received your payment of *₹${amount.toLocaleString('en-IN')}* on *${date}*.\n\n*Receipt Details*:\n- Receipt No: ${payId}\n- Payment Method: ${method}\n- Ref/Txn ID: ${ref}\n\nThank you for your payment.\n_Anupriya Sabar Dairy_`;
+    const text = `*ANUPRIYA SABAR DAIRY & PANSHUAHAR KENDRA*\nKhanjahanpur, Manpur, Gaya (Mob: 8651693758)\n\n*PAYMENT RECEIPT*\n------------------------------\nReceipt No: *${payId}*\nDate: *${date}*\nCustomer: *${customerName}*\nAmount Received: *₹${amount.toLocaleString('en-IN')}*\nPayment Method: *${method}*\nTxn/Ref ID: *${ref}*\n------------------------------\nThank you for your payment!\n_Anupriya Sabar Dairy_`;
     
     const encodedText = encodeURIComponent(text);
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedText}`;
@@ -68,7 +73,7 @@ export default function PaymentsPage() {
     const payId = p.paymentId;
     const date = new Date(p.date).toLocaleDateString('en-GB');
     
-    const text = `Hello ${customerName}, we received your payment of ₹${amount} on ${date}. Receipt No: ${payId}. Thank you, Anupriya Sabar Dairy.`;
+    const text = `Hello ${customerName}, we received your payment of Rs ${amount} on ${date}. Receipt No: ${payId}. Thank you, Anupriya Sabar Dairy.`;
     
     const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
     const separator = isIos ? '&' : '?';
@@ -102,6 +107,35 @@ export default function PaymentsPage() {
     }
   };
 
+  // Filter payments
+  const filteredPayments = payments.filter((p) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q ||
+      p.paymentId?.toLowerCase().includes(q) ||
+      p.customerId?.name?.toLowerCase().includes(q) ||
+      p.customerId?.customerId?.toLowerCase().includes(q) ||
+      p.customerId?.mobile?.includes(q) ||
+      p.transactionRef?.toLowerCase().includes(q);
+
+    const matchesMethod = methodFilter === 'ALL' || p.paymentMethod === methodFilter;
+
+    let matchesDate = true;
+    if (startDate) {
+      matchesDate = matchesDate && new Date(p.date) >= new Date(startDate);
+    }
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      matchesDate = matchesDate && new Date(p.date) <= end;
+    }
+
+    return matchesSearch && matchesMethod && matchesDate;
+  });
+
+  const totalFilteredSum = filteredPayments.reduce((s, p) => s + (p.amount || 0), 0);
+  const totalCashSum = filteredPayments.filter(p => p.paymentMethod === 'Cash').reduce((s, p) => s + p.amount, 0);
+  const totalOnlineSum = filteredPayments.filter(p => p.paymentMethod === 'UPI' || p.paymentMethod === 'Bank Transfer').reduce((s, p) => s + p.amount, 0);
+
   const paymentMethodsData = [
     { name: 'Cash', value: payments.filter(p => p.paymentMethod === 'Cash').reduce((s, p) => s + p.amount, 0), color: '#3b82f6' },
     { name: 'UPI', value: payments.filter(p => p.paymentMethod === 'UPI').reduce((s, p) => s + p.amount, 0), color: '#10b981' },
@@ -112,14 +146,17 @@ export default function PaymentsPage() {
   return (
     <Navigation>
       <div className="space-y-6">
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading">Payments Registry</h1>
-            <p className="text-zinc-500 text-sm">Record customer clearings, track cash flows, and manage transactions</p>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white font-heading flex items-center gap-2">
+              <CreditCard className="h-6 w-6 text-blue-600" /> Payments & Receipts Ledger
+            </h1>
+            <p className="text-zinc-500 text-sm">Record customer clearings, audit receipts, and print payment ledger reports</p>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={() => window.print()} className="gap-2 text-xs sm:text-sm">
-              <Printer className="h-4 w-4" /> Print Ledger
+              <Printer className="h-4 w-4" /> Print Ledger Report
             </Button>
             <Button onClick={() => setShowAddModal(true)} className="gap-2 text-xs sm:text-sm">
               <PlusCircle className="h-4 w-4" /> Record Payment
@@ -127,21 +164,98 @@ export default function PaymentsPage() {
           </div>
         </div>
 
-        <PrintHeader />
+        {/* Printable Header */}
+        <div className="hidden print:block">
+          <div className="text-center border-b-2 border-zinc-900 pb-4 mb-4">
+            <h1 className="text-2xl font-black text-zinc-900 uppercase tracking-tight">ANUPRIYA SABAR DAIRY</h1>
+            <h2 className="text-xs font-bold text-zinc-700 uppercase tracking-wider mt-0.5">& PANSHUAHAR KENDRA</h2>
+            <p className="text-xs text-zinc-600 mt-1">Khanjahanpur, Near Petrol Tank, Manpur, Gaya – 823003, Bihar</p>
+            <p className="text-xs text-zinc-600 font-semibold">Mob: 8651693758 • Owner: Anurudh Kumar</p>
+            <div className="inline-block mt-2 px-3 py-0.5 bg-zinc-900 text-white text-[10px] font-bold uppercase tracking-widest rounded-full">
+              Customer Payments & Collections Ledger
+            </div>
+            <p className="text-xs text-zinc-500 mt-2 font-mono">
+              Printed on: {new Date().toLocaleDateString('en-GB')} {new Date().toLocaleTimeString()}
+            </p>
+          </div>
+
+          {/* Printable Summary KPI */}
+          <div className="grid grid-cols-3 gap-3 border border-zinc-300 p-3 rounded-lg mb-4 text-center">
+            <div>
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Total Entries</p>
+              <p className="text-lg font-bold text-zinc-900 font-mono">{filteredPayments.length}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Cash Received</p>
+              <p className="text-lg font-bold text-zinc-900 font-mono">₹{totalCashSum.toLocaleString('en-IN')}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Total Payments Sum</p>
+              <p className="text-lg font-black text-zinc-900 font-mono">₹{totalFilteredSum.toLocaleString('en-IN')}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Search & Filter Toolbar (Hidden in print) */}
+        <div className="bg-white dark:bg-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-xs print:hidden">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search payment ID, customer, mobile, ref..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <div>
+            <select
+              value={methodFilter}
+              onChange={(e) => setMethodFilter(e.target.value)}
+              className="w-full py-2 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white outline-none focus:border-blue-500"
+            >
+              <option value="ALL">All Payment Methods</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+
+          <div>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full py-2 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white outline-none focus:border-blue-500"
+              title="From Date"
+            />
+          </div>
+
+          <div>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full py-2 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white outline-none focus:border-blue-500"
+              title="To Date"
+            />
+          </div>
+        </div>
 
         {/* Analytics charts (Hidden in print) */}
         {payments.length > 0 && paymentMethodsData.length > 0 && (
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm print:hidden">
             <h3 className="text-xs font-bold text-zinc-550 dark:text-zinc-400 uppercase tracking-wider mb-4">Payment Methods Distribution</h3>
-            <div className="h-[200px] w-full flex justify-center">
+            <div className="h-[180px] w-full flex justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={paymentMethodsData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={50}
-                    outerRadius={70}
+                    innerRadius={45}
+                    outerRadius={65}
                     paddingAngle={4}
                     dataKey="value"
                     stroke="none"
@@ -161,83 +275,122 @@ export default function PaymentsPage() {
           </div>
         )}
 
-        {/* Payments Table */}
-        <div className="hidden md:block">
-          <TableContainer>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Payment ID</TableHeaderCell>
-                <TableHeaderCell>Date</TableHeaderCell>
-                <TableHeaderCell>Customer</TableHeaderCell>
-                <TableHeaderCell>Method</TableHeaderCell>
-                <TableHeaderCell>Transaction Ref</TableHeaderCell>
-                <TableHeaderCell className="text-right">Amount (₹)</TableHeaderCell>
+        {/* Payments Table — Visible on desktop AND in print output */}
+        <div className="hidden md:block print:block">
+          <TableContainer className="print:border-zinc-300 print:shadow-none">
+            <TableHeader className="print:bg-zinc-100">
+              <TableRow className="print:border-b-2 print:border-zinc-900">
+                <TableHeaderCell className="print:text-black print:font-bold">Payment ID</TableHeaderCell>
+                <TableHeaderCell className="print:text-black print:font-bold">Date</TableHeaderCell>
+                <TableHeaderCell className="print:text-black print:font-bold">Customer</TableHeaderCell>
+                <TableHeaderCell className="print:text-black print:font-bold">Method</TableHeaderCell>
+                <TableHeaderCell className="print:text-black print:font-bold">Transaction Ref</TableHeaderCell>
+                <TableHeaderCell className="text-right print:text-black print:font-bold">Amount Received</TableHeaderCell>
                 <TableHeaderCell className="text-center print:hidden">Actions</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {payments.map((p) => (
-                <TableRow key={p._id}>
-                  <TableCell className="font-mono text-xs font-semibold">{p.paymentId}</TableCell>
-                  <TableCell>{new Date(p.date).toLocaleDateString()}</TableCell>
-                  <TableCell className="font-semibold text-zinc-900 dark:text-zinc-150">{p.customerId?.name || 'Deleted Customer'}</TableCell>
-                  <TableCell>
-                    <Badge variant={
-                      p.paymentMethod === 'UPI' ? 'success' :
-                      p.paymentMethod === 'Bank Transfer' ? 'info' :
-                      p.paymentMethod === 'Cash' ? 'neutral' : 'warning'
-                    }>
-                      {p.paymentMethod}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-zinc-500 font-mono text-xs">{p.transactionRef || '-'}</TableCell>
-                  <TableCell className="text-right font-bold text-emerald-600 font-mono">
-                    -₹{p.amount.toLocaleString('en-IN')}
-                  </TableCell>
-                  <TableCell className="text-center print:hidden">
-                    <div className="flex justify-center gap-1.5">
-                      <button
-                        onClick={() => handleWhatsAppShare(p)}
-                        title="Share WhatsApp"
-                        className="p-1 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-emerald-600 rounded transition-all"
-                      >
-                        <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24">
-                          <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.42 9.864-9.858.002-2.635-1.022-5.11-2.884-6.974C16.592 1.909 14.119.884 11.487.884 6.05 1.884 1.625 6.305 1.62 11.742c-.001 1.754.463 3.467 1.341 4.966L1.875 21.8l5.244-1.378-.472-.268z" />
-                        </svg>
-                      </button>
-                      <button
-                        onClick={() => handleSmsShare(p)}
-                        title="Send Message"
-                        className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded transition-all"
-                      >
-                        <svg className="w-4.5 h-4.5 fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
-                        </svg>
-                      </button>
-                    </div>
+              {filteredPayments.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-zinc-400 print:text-black">
+                    No payment records found matching the filters.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filteredPayments.map((p) => (
+                  <TableRow key={p._id} className="print:border-b print:border-zinc-200">
+                    <TableCell className="font-mono text-xs font-semibold print:text-black">{p.paymentId}</TableCell>
+                    <TableCell className="print:text-black">{new Date(p.date).toLocaleDateString('en-GB')}</TableCell>
+                    <TableCell className="font-semibold text-zinc-900 dark:text-zinc-150 print:text-black">
+                      <div>
+                        <p>{p.customerId?.name || 'Customer'}</p>
+                        <p className="text-[10px] text-zinc-400 print:text-zinc-600 font-mono">{p.customerId?.customerId} {p.customerId?.mobile ? `• ${p.customerId?.mobile}` : ''}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="print:text-black">
+                      <span className="print:hidden">
+                        <Badge variant={
+                          p.paymentMethod === 'UPI' ? 'success' :
+                          p.paymentMethod === 'Bank Transfer' ? 'info' :
+                          p.paymentMethod === 'Cash' ? 'neutral' : 'warning'
+                        }>
+                          {p.paymentMethod}
+                        </Badge>
+                      </span>
+                      <span className="hidden print:inline font-semibold">{p.paymentMethod}</span>
+                    </TableCell>
+                    <TableCell className="text-zinc-500 font-mono text-xs print:text-black">{p.transactionRef || '-'}</TableCell>
+                    <TableCell className="text-right font-bold text-emerald-600 font-mono print:text-black">
+                      ₹{Math.floor(p.amount).toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell className="text-center print:hidden">
+                      <div className="flex justify-center gap-1.5">
+                        <button
+                          onClick={() => handleWhatsAppShare(p)}
+                          title="Share WhatsApp"
+                          className="p-1.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-emerald-600 rounded-lg transition-all"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleSmsShare(p)}
+                          title="Send Message"
+                          className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded-lg transition-all"
+                        >
+                          <svg className="w-4 h-4 fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+
+              {/* Table Footer Summary Row */}
+              {filteredPayments.length > 0 && (
+                <TableRow className="bg-zinc-100 dark:bg-zinc-800/80 font-bold print:bg-zinc-100 print:border-t-2 print:border-zinc-900">
+                  <TableCell colSpan={5} className="text-xs uppercase tracking-wider font-bold text-zinc-900 dark:text-white print:text-black">
+                    Total Received ({filteredPayments.length} records)
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-black text-emerald-600 print:text-black text-sm">
+                    ₹{totalFilteredSum.toLocaleString('en-IN')}
+                  </TableCell>
+                  <TableCell className="print:hidden"></TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </TableContainer>
         </div>
 
-        {/* Mobile List Layout */}
+        {/* Printable Footer Signatures */}
+        <div className="hidden print:flex justify-between items-end pt-12 mt-8 border-t border-zinc-300 text-xs">
+          <div className="text-center">
+            <div className="w-36 border-b border-zinc-400 mb-1"></div>
+            <p className="text-[10px] font-semibold text-zinc-600">Accountant / Cashier</p>
+          </div>
+          <div className="text-center">
+            <div className="w-36 border-b border-zinc-400 mb-1"></div>
+            <p className="text-[10px] font-bold text-zinc-900">Authorized Signatory (Anupriya Dairy)</p>
+          </div>
+        </div>
+
+        {/* Mobile List Layout (Hidden in Print) */}
         <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
-          {payments.map((p) => (
+          {filteredPayments.map((p) => (
             <Card key={p._id} className="p-4 space-y-3.5 select-none hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
               <div className="flex justify-between items-start">
                 <div>
                   <h4 className="text-sm font-bold text-zinc-900 dark:text-white leading-tight font-heading">
-                    {p.customerId?.name || 'Deleted Customer'}
+                    {p.customerId?.name || 'Customer'}
                   </h4>
                   <div className="flex items-center gap-2 mt-1.5">
                     <span className="text-[10px] text-zinc-400 font-mono">{p.paymentId}</span>
-                    <span className="text-[10px] text-zinc-400">{new Date(p.date).toLocaleDateString()}</span>
+                    <span className="text-[10px] text-zinc-400">{new Date(p.date).toLocaleDateString('en-GB')}</span>
                   </div>
                 </div>
                 <span className="text-base font-bold text-emerald-600 font-mono">
-                  -₹{p.amount.toLocaleString('en-IN')}
+                  ₹{Math.floor(p.amount).toLocaleString('en-IN')}
                 </span>
               </div>
 
@@ -264,9 +417,7 @@ export default function PaymentsPage() {
                   onClick={() => handleWhatsAppShare(p)}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 dark:bg-green-500/20 hover:bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-semibold rounded-lg transition-all"
                 >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.42 9.864-9.858.002-2.635-1.022-5.11-2.884-6.974C16.592 1.909 14.119.884 11.487.884 6.05 1.884 1.625 6.305 1.62 11.742c-.001 1.754.463 3.467 1.341 4.966L1.875 21.8l5.244-1.378-.472-.268z" />
-                  </svg>
+                  <MessageCircle className="w-3.5 h-3.5" />
                   <span>WhatsApp</span>
                 </button>
                 <button
@@ -286,11 +437,11 @@ export default function PaymentsPage() {
         {/* Record Payment Modal */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm p-4">
-            <Card className="max-w-md w-full p-6 relative">
+            <Card className="max-w-md w-full p-6 relative bg-white dark:bg-zinc-900">
               <button onClick={() => setShowAddModal(false)} className="absolute top-4 right-4 p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400">
                 <X className="h-5 w-5" />
               </button>
-              <h2 className="text-lg font-bold font-heading mb-4">Record Customer Payment</h2>
+              <h2 className="text-lg font-bold font-heading mb-4 text-zinc-900 dark:text-white">Record Customer Payment</h2>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>

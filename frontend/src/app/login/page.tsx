@@ -325,10 +325,15 @@ export default function LoginPage() {
 
         {/* Support helper */}
         <div className="mt-8 flex items-center justify-center">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/20 text-xs font-semibold text-blue-700 dark:text-blue-400 shadow-sm">
-            <Headphones className="w-3.5 h-3.5" />
-            <span>Need help? Contact support <strong>8651693758</strong></span>
-          </div>
+          <a
+            href="https://wa.me/917301232069?text=Namaskar%2C%20mujhe%20Anupriya%20Dairy%20ERP%20login%20support%20chahiye"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50/80 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 border border-blue-200 dark:border-blue-900/30 text-xs font-semibold text-blue-700 dark:text-blue-300 shadow-sm transition"
+          >
+            <Headphones className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Need help? Contact Developer: <strong className="text-blue-900 dark:text-white">+91 7301232069</strong></span>
+          </a>
         </div>
       </div>
     </div>
